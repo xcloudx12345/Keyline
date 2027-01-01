@@ -20,6 +20,7 @@ class SelectionCaseTest {
     @Before
     fun start() {
         kb = RunningKeyboard()
+        Prefs.setAutoCapitalize(kb.app, true)
     }
 
     private fun select(field: RunningKeyboard.Field, start: Int, end: Int) {

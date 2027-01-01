@@ -11,6 +11,7 @@ internal object Prefs {
     const val SWIPE_GUIDE = "swipe_guide"
     const val NUMBER_ROW = "number_row"
     const val AUTOCORRECT = "autocorrect"
+    const val AUTO_CAPITALIZE = "auto_capitalize"
     const val HIDE_COMMA = "hide_comma"
     const val CLEAN_LINKS = "clean_links"
     const val THEME = "theme"
@@ -24,7 +25,7 @@ internal object Prefs {
     const val RECENT_EMOJI = "recent_emoji"
 
     /** The settings that are on or off. */
-    private val SWITCHES = listOf(COMPACT, ENTER_GESTURE, SWIPE_GUIDE, NUMBER_ROW, AUTOCORRECT, HIDE_COMMA, CLEAN_LINKS, GLIDE)
+    private val SWITCHES = listOf(COMPACT, ENTER_GESTURE, SWIPE_GUIDE, NUMBER_ROW, AUTOCORRECT, AUTO_CAPITALIZE, HIDE_COMMA, CLEAN_LINKS, GLIDE)
 
     /** The ones that are one of several. */
     private val CHOICES = listOf(THEME, ACCENT, HEIGHT, VIBRATION, LANGUAGE, VIETNAMESE_INPUT)
@@ -52,6 +53,11 @@ internal object Prefs {
     fun autocorrect(c: Context): Boolean = prefs(c).getBoolean(AUTOCORRECT, true)
 
     fun setAutocorrect(c: Context, on: Boolean) = set(c, AUTOCORRECT, on)
+
+    /** Sentence capitals are optional; Shift remains available in every field. */
+    fun autoCapitalize(c: Context): Boolean = prefs(c).getBoolean(AUTO_CAPITALIZE, false)
+
+    fun setAutoCapitalize(c: Context, on: Boolean) = set(c, AUTO_CAPITALIZE, on)
 
     /** Whether the full keyboard leaves out its comma key (the suggestion bar has one). */
     fun hideComma(c: Context): Boolean = prefs(c).getBoolean(HIDE_COMMA, false)

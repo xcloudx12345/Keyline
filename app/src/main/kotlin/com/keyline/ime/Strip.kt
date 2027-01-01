@@ -6,6 +6,7 @@ import android.graphics.RectF
 import android.os.SystemClock
 import android.view.View
 import com.keyline.engine.Layout
+import com.keyline.engine.GlideDecoder
 
 /** The one line of letters, or of numbers in their place. */
 internal class Strip(private val view: View, private val look: Look, private val lean: Lean) {
@@ -66,6 +67,15 @@ internal class Strip(private val view: View, private val look: Look, private val
     fun number(px: Float): String = KeySets.STRIP_NUMBERS[numberAt(px)].toString()
 
     private fun toPx(keys: Float): Float = margin + keys / Layout.WIDTH * (view.width - 2 * margin)
+
+    private val lettersY get() = (area.top + margin + pen.dp(9) + area.bottom - pen.dp(10.5f)) / 2f
+
+    /** The same small row stagger as the letters drawn on the strip. */
+    fun glideCenters(): Map<Char, GlideDecoder.Point> = language.layout.let { layout ->
+        (0 until layout.size).associate { letter ->
+            layout.char(letter) to GlideDecoder.Point(toPx(layout.x(letter)), lettersY + (layout.row(letter) - 1) * pen.dp(6.5f))
+        }
+    }
 
     /** Draws it, letters in capitals if [upper], with the one under finger [tapping] lit. */
     fun draw(c: Canvas, upper: Boolean, tapping: Pointer?) {
@@ -132,7 +142,7 @@ internal class Strip(private val view: View, private val look: Look, private val
         // third of a letter, and a color (light at the top, toward the accent at
         // the bottom), to help find it without reading as three rows.
         // Centered between the marks above and the tap dots below.
-        val middle = (marksY + pen.dp(5) + s.bottom - pen.dp(10.5f)) / 2f
+        val middle = lettersY
         val pressed = if (tapping == null) -1 else layout.nearest(toKeys(tapping.downX))
         paint.textSize = pen.sp(19)
         for (letter in 0 until layout.size) {

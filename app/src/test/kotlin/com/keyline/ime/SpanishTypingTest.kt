@@ -27,6 +27,7 @@ class SpanishTypingTest {
     fun start() {
         Prefs.setLanguage(RuntimeEnvironment.getApplication(), Language.SPANISH)
         kb = RunningKeyboard()
+        Prefs.setAutoCapitalize(kb.app, true)
         loaded()
         assertEquals(Language.SPANISH, kb.engine.language)
         kb.forgetLearning()

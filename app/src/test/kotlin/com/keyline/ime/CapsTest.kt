@@ -18,6 +18,7 @@ class CapsTest {
     @Before
     fun start() {
         kb = RunningKeyboard()
+        Prefs.setAutoCapitalize(kb.app, true)
     }
 
     private val service get() = kb.service

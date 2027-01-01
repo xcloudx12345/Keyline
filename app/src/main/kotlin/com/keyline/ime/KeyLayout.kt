@@ -56,8 +56,6 @@ internal class KeyLayout(private val sizes: Sizes) {
             add(Action.ENTER, null, right, 0f, right + key, sizes.bar, flat = false)
         }
         add(Action.DELETE, null, w - key, 0f, w.toFloat(), sizes.bar, flat = false)
-        right -= key
-        add(Action.SETTINGS, null, right, 0f, right + key, sizes.bar, flat = false)
         return right
     }
 

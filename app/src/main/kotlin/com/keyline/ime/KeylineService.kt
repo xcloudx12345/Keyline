@@ -193,6 +193,7 @@ class KeylineService :
             Prefs.ENTER_GESTURE -> view.enterGesture = Prefs.enterGesture(this)
             Prefs.SWIPE_GUIDE -> view.swipeGuide = Prefs.swipeGuide(this)
             Prefs.NUMBER_ROW -> view.numberRow = wantsNumberRow()
+            Prefs.AUTO_CAPITALIZE -> if (!shiftByUser) autoCapitalize()
             Prefs.GLIDE -> view.glideEnabled = Prefs.glide(this) && field.suitsAutocorrect
             Prefs.VIETNAMESE_INPUT -> {
                 view.numberRow = wantsNumberRow()
@@ -214,6 +215,9 @@ class KeylineService :
             }
             Prefs.HEIGHT -> remakeView()
             Prefs.LANGUAGE -> {
+                currentInputConnection?.finishComposingText()
+                resetWord()
+                forgetLastEdit()
                 view.language = Prefs.language(this)
                 view.numberRow = wantsNumberRow()
                 // After the engine has heard of it too, and loaded the language's words.
@@ -607,7 +611,7 @@ class KeylineService :
         if (typing.isEmpty) {
             typing = TypedWord(previousWord(), shift).apply {
                 shiftBefore = ShiftState(this@KeylineService.shift, shiftByUser)
-                capitalizedByUser = shift == Shift.ONCE && shiftByUser && !capsModeHere()
+                capitalizedByUser = shift == Shift.ONCE && shiftByUser && !(Prefs.autoCapitalize(this@KeylineService) && capsModeHere())
                 asking = currentInputConnection?.getTextBeforeCursor(1, 0)?.toString() == "¿"
             }
             accentsOpen = lastCommit?.takeIf { it.fixable }
@@ -690,8 +694,7 @@ class KeylineService :
         val model = engine.decoder?.languageModel ?: return
         if (glideModel !== model) {
             glideModel = model
-            val english = engine.glideEnglishModel
-            glideDecoder = if (english != null) GlideDecoder(model, listOfNotNull(english)) else GlideDecoder(model)
+            glideDecoder = GlideDecoder(model)
         }
         noteOwnEdit()
         finishWord()
@@ -717,7 +720,7 @@ class KeylineService :
 
     private fun pickGlide(word: String): Boolean {
         val (commit, choices) = glideChoices ?: return false
-        if (lastCommit !== commit || word !in choices) return false
+        if (lastCommit !== commit || choices.none { it.equals(word, ignoreCase = true) }) return false
         val ic = currentInputConnection ?: return false
         if (ic.getTextBeforeCursor(commit.text.length, 0)?.toString() != commit.text) return false
         if (commit.learned) {
@@ -1083,7 +1086,7 @@ class KeylineService :
     private fun autoCapitalize() {
         if (shift == Shift.LOCK) return
         shiftByUser = false
-        setShift(if (capsModeHere()) Shift.ONCE else Shift.OFF)
+        setShift(if (Prefs.autoCapitalize(this) && capsModeHere()) Shift.ONCE else Shift.OFF)
     }
 
     /** Whether the app wants a capital at the cursor (a sentence start, say). */
@@ -1207,7 +1210,13 @@ class KeylineService :
     private fun between(): Suggestions {
         glideChoices?.let { (commit, choices) ->
             if (lastCommit === commit && currentInputConnection?.getTextBeforeCursor(commit.text.length, 0)?.toString() == commit.text) {
-                return Suggestions(choices.map { Suggestion(it, Kind.WORD) }, room = 3)
+                val next = nextWords()
+                val alternatives = choices.filterNot { it == commit.word }.map {
+                    Suggestion(applyCase(it, commit.typing.shift), Kind.WORD)
+                }
+                return Suggestions(if (next.isEmpty()) choices.map {
+                    Suggestion(applyCase(it, commit.typing.shift), Kind.WORD)
+                } else next + alternatives, room = 3)
             }
         }
         // Words just deleted: to put back, then the likely next words.
@@ -1232,7 +1241,7 @@ class KeylineService :
             // Nothing else to offer: the latest copy (from the last hour), to paste.
             recentClip()?.let { return alone(toPaste(it, sensitive = false)) }
         }
-        return Suggestions(next + marks, room = if (next.isNotEmpty() && marks.isEmpty()) 3 else PUNCTUATION.size)
+        return Suggestions(next + marks, room = if (next.isNotEmpty()) 3 else PUNCTUATION.size)
     }
 
     private fun alone(item: Suggestion) = Suggestions(listOf(item), room = 1)
@@ -1321,7 +1330,7 @@ class KeylineService :
 
     /** The words likely to come next, when the cursor follows a word and a space; none otherwise. */
     private fun nextWords(): List<Suggestion> {
-        if (field.isPassword) return emptyList()
+        if (!field.suitsAutocorrect) return emptyList()
         val decoder = engine.decoder ?: return emptyList()
         val before = currentInputConnection?.getTextBeforeCursor(CONTEXT_LENGTH, 0)?.toString()
         if (before == null || before.length < 2 || !before.endsWith(' ')) return emptyList()

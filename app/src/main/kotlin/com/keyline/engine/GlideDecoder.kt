@@ -58,14 +58,14 @@ class GlideDecoder(private val model: LanguageModel, private val fallbackModels:
         addFrom(model)
         // A confident Vietnamese match stays ahead of English candidates. English is
         // considered only when the Vietnamese dictionary has no strong path match.
-        if ((best.firstOrNull()?.score ?: Double.NEGATIVE_INFINITY) < ENGLISH_FALLBACK_THRESHOLD) {
+        if (!model.vietnamese && (best.firstOrNull()?.score ?: Double.NEGATIVE_INFINITY) < ENGLISH_FALLBACK_THRESHOLD) {
             fallbackModels.forEach(::addFrom)
         }
         // Keep a literal path as a fallback. This lets a Vietnamese keyboard accept an
         // English word that is absent from the Vietnamese dictionary, while dictionary
         // candidates still win when their score is better.
         val literal = pathLetters(trace, centers)
-        if (literal.length in 2..Decoder.MAX_TAPS) {
+        if (!model.vietnamese && literal.length in 2..Decoder.MAX_TAPS) {
             val first = centers.getValue(literal.first())
             val last = centers.getValue(literal.last())
             val endpoints = distance2(trace.first(), first) + distance2(trace.last(), last)

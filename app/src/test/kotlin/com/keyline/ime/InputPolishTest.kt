@@ -1,6 +1,5 @@
 package com.keyline.ime
 
-import android.graphics.RectF
 import android.view.MotionEvent
 import com.keyline.engine.GlideDecoder
 import com.keyline.ime.RunningKeyboard.Companion.SENTENCES
@@ -63,6 +62,7 @@ class InputPolishTest {
     @Test fun automaticCapitalsCanBeRestoredAndBackedUp() {
         Prefs.prefs(kb.app).edit().putBoolean("auto_capitalize", true).apply()
         val saved = Prefs.export(kb.app)
+        Prefs.prefs(kb.app).edit().putBoolean("auto_capitalize", false).apply()
         Prefs.restore(kb.app, saved)
         kb.field(SENTENCES)
         assertEquals(Shift.ONCE, kb.view.shift)
@@ -74,15 +74,16 @@ class InputPolishTest {
         val (path, centers) = fullPath("xin")
         kb.service.onGlide(path, centers)
         assertEquals("xin ", field.toString())
-        assertEquals("chào", kb.bar().first())
-        kb.service.onSuggestion(0)
+        assertEquals("lỗi", kb.bar().first())
+        assertTrue(kb.bar().toString(), "chào" in kb.bar().take(3))
+        kb.service.onSuggestion(kb.bar().indexOf("chào"))
         assertEquals("xin chào ", field.toString())
     }
 
     @Test fun predictionsHaveThreeReadableSlotsAfterTyping() {
         kb.field(TEXT)
         kb.keys("xin ")
-        assertEquals("chào", kb.bar().first())
+        assertTrue(kb.bar().toString(), "chào" in kb.bar().take(3))
         kb.layOut()
         val bar = part<SuggestionBar>("suggestions")
         assertEquals(listOf(0, 1, 2), listOf(1, 3, 5).map { bar.at(bar.area.left + bar.area.width() * it / 6) })

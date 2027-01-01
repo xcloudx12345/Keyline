@@ -15,6 +15,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import com.keyline.engine.Layout
+import com.keyline.R
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.hypot
@@ -252,6 +253,7 @@ internal class KeylineView(context: Context) : View(context) {
     }
 
     private var panel = Panel.NONE
+    private var clipsFromSymbols = false
 
     private val searching get() = panel == Panel.SEARCH
 
@@ -427,6 +429,7 @@ internal class KeylineView(context: Context) : View(context) {
 
     /** Opens the clipboard panel, the emoji panel's size, over symbols. */
     private fun openClips() = animateChange {
+        clipsFromSymbols = symbols
         panel = Panel.CLIPBOARD
         clips.open()
         relayout()
@@ -443,7 +446,7 @@ internal class KeylineView(context: Context) : View(context) {
         if (!canGoBack()) return false
         click()
         when (panel) {
-            Panel.CLIPBOARD -> animateChange { setSymbols(true) } // where it was opened from
+            Panel.CLIPBOARD -> animateChange { setSymbols(clipsFromSymbols) }
             Panel.SEARCH -> slideSearch(false)
             else -> {
                 panel = Panel.EMOJI
@@ -764,7 +767,7 @@ internal class KeylineView(context: Context) : View(context) {
     private fun drawGuide(c: Canvas) {
         if (!swipeGuide) return
         val p = pointers.values.firstOrNull {
-            !it.canceled && (it.region == Region.STRIP || it.region == Region.KEY && it.swiping)
+            !it.canceled && !it.gliding && (it.region == Region.STRIP || it.region == Region.KEY && it.swiping)
         } ?: return
         val enter = enterLabel.takeIf { enterGesture }
         if (guide.draw(c, p, width.toFloat(), keyboardHeight(), enter)) postInvalidateOnAnimation()
@@ -849,8 +852,8 @@ internal class KeylineView(context: Context) : View(context) {
             other.glideEligible = false
             other.glidePoints.clear()
         }
-        p.glideEligible = pointers.isEmpty() && glideEnabled && base == Base.FULL &&
-            panel == Panel.NONE && !symbols && key?.isLetter == true
+        p.glideEligible = pointers.isEmpty() && glideEnabled && panel == Panel.NONE && !symbols &&
+            (base == Base.FULL && key?.isLetter == true || region == Region.STRIP && !strip.numbers)
         if (p.glideEligible) p.glidePoints += GlideDecoder.Point(x, y)
         pointers[id] = p
         if (key?.style == Style.BARE) popups.showPreview(p, key)
@@ -896,6 +899,18 @@ internal class KeylineView(context: Context) : View(context) {
                 click()
                 backspace()
                 repeatDelete()
+            }
+            Action.SETTINGS -> onHold(p, SWITCH_HOLD_MS) {
+                p.canceled = true
+                openClips()
+            }
+            Action.SHIFT -> if (compact && base == Base.STRIP && panel == Panel.NONE && !symbols) {
+                onHold(p, SWITCH_HOLD_MS) {
+                    popups.open(Popups.Kind.KEY, p, listOf(context.getString(R.string.keyboard_clipboard), context.getString(R.string.keyboard_settings)),
+                        0, key.rect, pen.dp(110)) {
+                        if (it == 0) openClips() else listener?.onSettings()
+                    }
+                }
             }
             // Held, the emoji key switches keyboards (as the globe does on Gboard).
             Action.EMOJI -> onHold(p, SWITCH_HOLD_MS) {
@@ -1007,12 +1022,24 @@ internal class KeylineView(context: Context) : View(context) {
             m.update()
             return
         }
+        if (p.glideEligible) {
+            if (!p.gliding && abs(p.dy) > sizes.swipe && abs(p.dy) > abs(p.dx)) {
+                p.glideEligible = false
+                p.glidePoints.clear()
+            } else {
+                moveGlide(p)
+                if (p.gliding || p.canceled) return
+            }
+        }
         invalidate() // the swipe guide and the keys' lean follow the finger
         if (abs(p.dx) > sizes.swipe || abs(p.dy) > sizes.swipe) cancelTimers(p) // a swipe, not a hold
         // Sideways or down by a swipe's length, or up until the guide is in full: no longer a tap.
         if (abs(p.dx) > sizes.swipe || p.dy > sizes.swipe || guide.isFull(p.dx, p.dy)) p.strayed = true
         maybeDeleteWords(p)
     }
+
+    /** Horizontal movement across full letter keys belongs to glide, never space or delete. */
+    private fun fullLetterSwipe(p: Pointer): Boolean = base == Base.FULL && !symbols && !searching && p.key?.isLetter == true
 
     /**
      * Whether swipes that start on a key work: on the full, symbol and number
@@ -1047,7 +1074,7 @@ internal class KeylineView(context: Context) : View(context) {
         }
         if (!p.swiping) return
         invalidate() // drops the key's pressed look; the swipe guide and the keys' lean follow the finger
-        maybeDeleteWords(p)
+        if (!fullLetterSwipe(p)) maybeDeleteWords(p)
     }
 
     private fun recordGlide(p: Pointer, x: Float, y: Float) {
@@ -1064,6 +1091,22 @@ internal class KeylineView(context: Context) : View(context) {
     }
 
     private fun moveGlide(p: Pointer) {
+        if (p.region == Region.STRIP) {
+            if (p.x !in -pen.dp(12)..(width + pen.dp(12)) ||
+                p.y !in (strip.area.top - pen.dp(12))..(strip.area.bottom + pen.dp(12))) {
+                p.canceled = true
+                cancelTimers(p)
+                p.glidePoints.clear()
+                return
+            }
+            recordGlide(p, p.x, p.y)
+            if (!p.gliding && abs(p.dx) >= width / 10f * 0.6f && abs(p.dx) > abs(p.dy)) {
+                p.gliding = true
+                cancelTimers(p)
+            }
+            invalidate()
+            return
+        }
         val letterKeys = layout.keys.filter { it.isLetter }
         if (letterKeys.isEmpty()) return
         val top = letterKeys.minOf { it.rect.top } - sizes.row * 0.55f
@@ -1085,6 +1128,13 @@ internal class KeylineView(context: Context) : View(context) {
     }
 
     private fun finishGlide(p: Pointer, listener: Listener) {
+        if (p.region == Region.STRIP) {
+            fun point(x: Float, y: Float) = GlideDecoder.Point(strip.toKeys(x), (y - strip.area.centerY()) / strip.area.height())
+            val centers = strip.glideCenters().mapValues { (_, v) -> point(v.x, v.y) }
+            listener.onGlide(p.glidePoints.map { point(it.x, it.y) }, centers)
+            p.glidePoints.clear()
+            return
+        }
         val letterKeys = layout.keys.filter { it.isLetter }
         val keyWidth = width / 10f
         val top = letterKeys.minOf { it.rect.centerY() }
@@ -1095,12 +1145,12 @@ internal class KeylineView(context: Context) : View(context) {
     }
 
     /** A finger on the strip that would type a letter (or number) if let go now. */
-    private fun isStripTap(p: Pointer) = p.region == Region.STRIP && !p.canceled && magnifier?.owner !== p &&
+    private fun isStripTap(p: Pointer) = p.region == Region.STRIP && !p.canceled && !p.gliding && magnifier?.owner !== p &&
         abs(p.dx) <= sizes.swipe && abs(p.dy) <= sizes.swipe
 
     /** A finger swiping sideways (on the strip, or from a key), so the characters lean after it. */
     private fun swipingSideways(p: Pointer): Boolean {
-        if (p.canceled || magnifier?.owner === p) return false
+        if (p.canceled || p.gliding || magnifier?.owner === p) return false
         if (if (p.region == Region.KEY) !p.swiping else p.region != Region.STRIP) return false
         return abs(p.dx) > sizes.touchSlop && abs(p.dx) > abs(p.dy)
     }
@@ -1170,6 +1220,12 @@ internal class KeylineView(context: Context) : View(context) {
     }
 
     private fun upOnStrip(p: Pointer, listener: Listener) {
+        if (p.glideEligible && magnifier?.owner !== p) moveOnStrip(p)
+        if (p.canceled) return
+        if (p.gliding) {
+            finishGlide(p, listener)
+            return
+        }
         val m = magnifier
         when {
             m?.owner === p -> {
@@ -1230,7 +1286,7 @@ internal class KeylineView(context: Context) : View(context) {
                 click()
                 if (searching) showSearchResults() else enter()
             }
-            swipedRight(p) -> space()
+            swipedRight(p) && !fullLetterSwipe(p) -> space()
         }
     }
 

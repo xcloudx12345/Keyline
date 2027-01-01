@@ -39,7 +39,7 @@ The idea comes from Minuum, a one-line keyboard from the 2010s.
   and nothing is learned in password fields or incognito tabs
 - English, Spanish and Vietnamese, each with its own learned words
 - Vietnamese tone restoration, syllable predictions with two-syllable context, and full accent pickers
-- Optional Vietnamese Telex/VNI input and experimental one-word glide typing on the full keyboard
+- Optional Vietnamese Telex/VNI input and experimental one-word glide typing on the full keyboard and both strip layouts
 - Export and import, to move to another phone
 
 [Using Keyline](docs/using-keyline.md) covers every gesture and setting.
