@@ -37,10 +37,12 @@ The idea comes from Minuum, a one-line keyboard from the 2010s.
 - Logins from your password manager in the suggestion bar, on Android 11 or newer
 - No internet permission: what it learns stays on the phone unless you export it,
   and nothing is learned in password fields or incognito tabs
-- English and Spanish, each with its own learned words
+- English, Spanish and Vietnamese, each with its own learned words
+- Vietnamese tone restoration, syllable predictions with two-syllable context, and full accent pickers
 - Export and import, to move to another phone
 
 [Using Keyline](docs/using-keyline.md) covers every gesture and setting.
+[Tiếng Việt: usage, data sources and GitHub Actions](docs/vietnamese.md).
 
 ## Installing
 
@@ -115,6 +117,7 @@ keep their own licenses:
 | Word pairs (`bigrams.txt`) and capitals | [Tatoeba](https://tatoeba.org) | [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/) |
 | Spanish word list (`es/words.txt`) | [FrequencyWords](https://github.com/hermitdave/FrequencyWords), from OpenSubtitles 2018; changed as described in [How Keyline works](docs/how-it-works.md#spanish) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | Spanish word pairs, capitals and sentence ends (`es/bigrams.txt`, `es/ends.txt`) | [Tatoeba](https://tatoeba.org) | [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/) |
+| Vietnamese word list and context (`vi/`) | FrequencyWords / OpenSubtitles 2018, UD Vietnamese VTB r2.15, and original conversational examples; see [Vietnamese data](docs/vietnamese.md) | CC BY-SA 4.0 |
 | Emoji lists, names and keywords (`emoji*.txt`) | [Unicode](https://unicode.org/Public/emoji/latest/) and [CLDR](https://github.com/unicode-org/cldr-json) | [Unicode License v3](https://www.unicode.org/license.txt) |
 | AndroidX Autofill | [Android Open Source Project](https://developer.android.com/jetpack/androidx/releases/autofill) | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 | Host Grotesk | [The Host Grotesk Project Authors](https://github.com/Element-Type/HostGrotesk) | [SIL OFL 1.1](app/src/main/assets/fonts/HostGrotesk-OFL.txt) |

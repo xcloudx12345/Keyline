@@ -128,6 +128,19 @@ class Decoder(
      */
     fun autocorrection(r: Result): Candidate? {
         val layout = languageModel.layout
+        if (languageModel.vietnamese) {
+            val plain = LanguageModel.plain(r.literal, layout)
+            // Even a valid unaccented syllable (ban/bi/di) may mean bạn/bị/đi.
+            // Only restore letters on the same keys; an explicitly typed tone is fixed in place.
+            val restored = r.words.firstOrNull { c ->
+                c.kind == Kind.WORD && LanguageModel.plain(c.word, layout).equals(plain, true) &&
+                    c.word.length == r.literal.length && r.literal.indices.all { i ->
+                        layout.index(r.literal[i]) >= 0 || r.literal[i].equals(c.word[i], true)
+                    }
+            }
+            if (restored != null) return restored.takeUnless { it.word.equals(r.literal, true) }
+            if (r.literal.any { layout.index(it) < 0 }) return null
+        }
         // No literal candidate means the letters are a word: keep them.
         val literal = r.words.firstOrNull { it.kind == Kind.LITERAL } ?: return null
         val letters = LanguageModel.plain(r.literal, layout)
@@ -210,7 +223,8 @@ class Decoder(
         val seconds = Array(if (split) n else 0) { TopK(SPLIT_SECONDS) }
 
         val words = TopK(maxWords)
-        val completions = TopK(if (n in MIN_TAPS_FOR_COMPLETION until MAX_TAPS) maxCompletions else 0)
+        val minimum = if (lm.vietnamese) 1 else MIN_TAPS_FOR_COMPLETION
+        val completions = TopK(if (n in minimum until MAX_TAPS) maxCompletions else 0)
         val letters = lm.letters
         val starts = lm.starts
         // Asked of every word, where a look in the map would be slow.
@@ -218,6 +232,13 @@ class Decoder(
         for (w in seen.keys) isSeen[w] = true
         for (w in 0 until lm.size) {
             if (lm.isBlocked(w)) continue
+            if (lm.vietnamese && hasCertain) {
+                val spelling = lm.word(w)
+                if (taps.indices.any { i ->
+                    val accent = taps[i].accent
+                    accent != null && (i >= spelling.length || !accent.equals(spelling[i], true))
+                }) continue
+            }
             val from = starts[w]
             val len = starts[w + 1] - from
             // Any letter picked by hand must match the word at its own position.

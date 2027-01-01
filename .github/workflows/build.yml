@@ -2,14 +2,13 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/vietnamese-prediction]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A newer push to the same branch replaces a build still running.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -17,27 +16,79 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
-
-      # The wrapper is a program that every build runs: it must be one Gradle published.
       - name: Check the Gradle wrapper
         uses: gradle/actions/wrapper-validation@v6
-
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
           cache: gradle
-
-      - name: Build, test and lint
-        # The release build too, unsigned: it is minified, so it can fail on its own.
-        run: ./gradlew --no-daemon assembleDebug assembleRelease test lintDebug
-
-      - name: Keep the reports if something failed
-        if: failure()
+      - name: Test the Vietnamese data builder
+        run: python3 -m unittest discover -s tools -p 'test_build_vietnamese.py' -v
+      - name: Prepare pinned Vietnamese language data
+        run: python3 tools/build_vietnamese.py --download
+      - name: Verify reproducible data
+        run: python3 tools/build_vietnamese.py --check
+      - name: Build, test, lint and measure Vietnamese predictions
+        run: ./gradlew --no-daemon assembleDebug assembleRelease test lintDebug vietnameseBenchmark
+      - name: Publish measurement in the run summary
+        if: always()
+        run: |
+          if test -f build/reports/vietnamese/benchmark.json; then
+            echo '### Vietnamese prediction measurement' >> "$GITHUB_STEP_SUMMARY"
+            echo '```json' >> "$GITHUB_STEP_SUMMARY"
+            cat build/reports/vietnamese/benchmark.json >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Keep installable debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: keyline-vietnamese-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Keep the generated offline language pack
+        uses: actions/upload-artifact@v7
+        with:
+          name: vietnamese-language-data
+          path: app/src/main/assets/vi/
+          if-no-files-found: error
+      - name: Keep test, lint and prediction reports
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: reports
-          path: app/build/reports
+          path: |
+            app/build/reports
+            build/reports/vietnamese
+
+  # Only this trusted push job receives a write token; PR builds have read access.
+  # The generated files have already passed the build and tests above.
+  persist-language-data:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/vietnamese-prediction' && github.repository == 'xcloudx12345/Keyline'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: vietnamese-language-data
+          path: app/src/main/assets/vi/
+      - name: Commit the tested language pack for offline source builds
+        run: |
+          git add app/src/main/assets/vi/
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "data: bundle reproducible Vietnamese prediction assets"
+          git push origin HEAD:refs/heads/feat/vietnamese-prediction

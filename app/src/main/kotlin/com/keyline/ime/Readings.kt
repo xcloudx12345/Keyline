@@ -54,7 +54,8 @@ internal fun readings(
     }
     // "café" right after "cafe", and the other way round; also if "cafe" is only the letters tapped.
     // So too "uña" after "una", though ñ has a key of its own.
-    val accents = listOf(words[0], result.literal).flatMap(decoder.languageModel::lookalikes).take(MAX_OTHER_ACCENTS)
+    val accents = if (decoder.languageModel.vietnamese) emptyList()
+        else listOf(words[0], result.literal).flatMap(decoder.languageModel::lookalikes).take(MAX_OTHER_ACCENTS)
     if (accents.isNotEmpty()) words = (words.take(1) + accents + words.drop(1)).distinctBy { it.lowercase() }
     // After "don'", "don't" before the rest; and not the letters without the apostrophe.
     if (apostrophes.isNotEmpty()) {

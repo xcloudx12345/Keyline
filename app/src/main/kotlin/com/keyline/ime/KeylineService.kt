@@ -400,7 +400,7 @@ class KeylineService :
 
         val old = tapHistory[word.lowercase()]
         typing = TypedWord(
-            prev = previousWordIn(before.dropLast(word.length)),
+            prev = contextIn(before.dropLast(word.length)),
             shift = when {
                 word.length > 1 && word == word.uppercase() -> Shift.LOCK
                 word[0].isUpperCase() -> Shift.ONCE
@@ -1180,7 +1180,7 @@ class KeylineService :
         val decoder = engine.decoder ?: return emptyList()
         val before = currentInputConnection?.getTextBeforeCursor(CONTEXT_LENGTH, 0)?.toString()
         if (before == null || before.length < 2 || !before.endsWith(' ')) return emptyList()
-        val prev = previousWordIn(before) ?: return emptyList()
+        val prev = contextIn(before) ?: return emptyList()
         return decoder.languageModel.predict(prev, MAX_PREDICTIONS).map { Suggestion(it, Kind.NEXT) }
     }
 
@@ -1321,7 +1321,10 @@ class KeylineService :
 
     /** The word before the cursor, or null at the start of a sentence. */
     private fun previousWord(): String? =
-        currentInputConnection?.getTextBeforeCursor(CONTEXT_LENGTH, 0)?.let { previousWordIn(it.toString()) }
+        currentInputConnection?.getTextBeforeCursor(CONTEXT_LENGTH, 0)?.let { contextIn(it.toString()) }
+
+    private fun contextIn(text: String): String? =
+        if (engine.language == Language.VIETNAMESE) previousWordsIn(text) else previousWordIn(text)
 
     private companion object {
         const val SENTENCE_PUNCTUATION = ".,!?:;"
