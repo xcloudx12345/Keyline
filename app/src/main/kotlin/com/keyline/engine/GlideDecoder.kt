@@ -54,13 +54,49 @@ class GlideDecoder(private val model: LanguageModel) {
                 if (best.size > limit) best.removeAt(best.lastIndex)
             }
         }
-        // Reject paths far from every template rather than inserting arbitrary text.
+        // Keep a literal path as a fallback. This lets a Vietnamese keyboard accept an
+        // English word that is absent from the Vietnamese dictionary, while dictionary
+        // candidates still win when their score is better.
+        val literal = pathLetters(trace, centers)
+        if (literal.length in 2..Decoder.MAX_TAPS) {
+            val first = centers.getValue(literal.first())
+            val last = centers.getValue(literal.last())
+            val endpoints = distance2(trace.first(), first) + distance2(trace.last(), last)
+            if (endpoints <= 3.2f) {
+                val template = templates.getOrPut(literal) {
+                    Template(literal, resample(literal.map { centers.getValue(it) }), length(literal.map { centers.getValue(it) }))
+                }
+                var shape = 0.0
+                for (i in samples.indices) shape += distance2(samples[i], template.samples[i])
+                shape /= samples.size
+                val score = -shape * 3.0 - endpoints * 1.5 - LITERAL_PENALTY
+                val at = best.indexOfFirst { it.score < score }.let { if (it < 0) best.size else it }
+                if (at < limit) {
+                    best.add(at, Candidate(literal, score))
+                    if (best.size > limit) best.removeAt(best.lastIndex)
+                }
+            }
+        }
         return best.takeIf { it.firstOrNull()?.score?.let { score -> score > -13.0 } == true }.orEmpty()
+    }
+
+    /** Reduce a gesture to the ordered keys it crossed, dropping repeated visits. */
+    private fun pathLetters(trace: List<Point>, centers: Map<Char, Point>): String {
+        val maxDistance = 0.9f
+        val result = StringBuilder()
+        for (point in trace) {
+            val nearest = centers.minByOrNull { distance2(point, it.value) } ?: continue
+            if (distance2(point, nearest.value) > maxDistance * maxDistance) continue
+            if (result.lastOrNull() != nearest.key) result.append(nearest.key)
+            if (result.length > Decoder.MAX_TAPS) break
+        }
+        return result.toString()
     }
 
     companion object {
         const val MAX_POINTS = 256
         private const val SAMPLES = 32
+        private const val LITERAL_PENALTY = 0.8
         private fun distance2(a: Point, b: Point): Float {
             val x = a.x - b.x
             val y = a.y - b.y
