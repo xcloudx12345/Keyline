@@ -690,7 +690,8 @@ class KeylineService :
         val model = engine.decoder?.languageModel ?: return
         if (glideModel !== model) {
             glideModel = model
-            glideDecoder = GlideDecoder(model)
+            val english = engine.glideEnglishModel
+            glideDecoder = if (english != null) GlideDecoder(model, listOfNotNull(english)) else GlideDecoder(model)
         }
         noteOwnEdit()
         finishWord()
