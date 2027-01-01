@@ -700,8 +700,13 @@ class KeylineService :
         typing = TypedWord(prev, shift).apply {
             // Store exact letters so backspace can reopen this word without treating the path as taps.
             for (c in word) {
-                taps += Decoder.Tap.key(c, layout)!!
-                capitals += false
+                val tap = Decoder.Tap.key(c, layout)
+                if (tap != null) {
+                    taps += tap
+                    capitals += false
+                } else if (c == '\'') {
+                    apostrophes += taps.size
+                }
             }
         }
         commitWord(word, addSpace = true, picked = true)
