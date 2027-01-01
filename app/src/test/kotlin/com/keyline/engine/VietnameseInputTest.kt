@@ -44,4 +44,10 @@ class VietnameseInputTest {
         assertEquals("tiên", VietnameseInput.compose(raw.dropLast(2), VietnameseMode.TELEX))
         assertEquals("hello123", VietnameseInput.compose("hello123", VietnameseMode.PREDICT))
     }
+    @Test fun literalDigitsRemainLiteralWhenNoToneOrShapePrecedesThem() {
+        assertEquals("120", VietnameseInput.compose("120", VietnameseMode.VNI))
+        assertEquals("abc9", VietnameseInput.compose("abc9", VietnameseMode.VNI))
+        assertEquals("a6", VietnameseInput.compose("a6", VietnameseMode.VNI))
+        assertEquals("a1", VietnameseInput.compose("a1", VietnameseMode.VNI))
+    }
 }
