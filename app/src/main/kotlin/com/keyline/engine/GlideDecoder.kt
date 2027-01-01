@@ -5,7 +5,7 @@ import kotlin.math.ln
 import kotlin.math.max
 
 /** Dictionary word gestures in full-keyboard key-width coordinates. No Android dependencies. */
-class GlideDecoder(private val model: LanguageModel) {
+class GlideDecoder(private val model: LanguageModel, private val fallbackModels: List<LanguageModel> = emptyList()) {
     data class Point(val x: Float, val y: Float)
     data class Candidate(val word: String, val score: Double)
     private data class Template(val letters: String, val samples: List<Point>, val length: Float)
@@ -23,12 +23,13 @@ class GlideDecoder(private val model: LanguageModel) {
             templates.clear()
         }
         val samples = resample(trace)
-        val context = model.context(previous)
         val best = ArrayList<Candidate>()
-        for (id in 0 until model.size) {
-            if (model.isBlocked(id)) continue
-            val word = model.word(id)
-            val plain = LanguageModel.plain(word, model.layout).lowercase().replace("'", "")
+        for (source in listOf(model) + fallbackModels) {
+            val context = source.context(previous)
+            for (id in 0 until source.size) {
+            if (source.isBlocked(id)) continue
+            val word = source.word(id)
+            val plain = LanguageModel.plain(word, source.layout).lowercase().replace("'", "")
             if (plain.length !in 2..Decoder.MAX_TAPS || plain.any { it !in centers }) continue
             val letters = plain.filterIndexed { i, c -> i == 0 || c != plain[i - 1] }
             if (letters.length < 2) continue
@@ -45,7 +46,7 @@ class GlideDecoder(private val model: LanguageModel) {
             for (i in samples.indices) shape += distance2(samples[i], template.samples[i])
             shape /= samples.size
             val ratio = ln((length + 0.3) / (template.length + 0.3))
-            val prior = context.seen[id] ?: (model.logPrior(id) + context.rest)
+            val prior = context.seen[id] ?: (source.logPrior(id) + context.rest)
             val score = -shape * 3.0 - endpoints * 1.5 - ratio * ratio * 0.7 + prior * 0.10
             val candidate = Candidate(word, score)
             val at = best.indexOfFirst { it.score < score }.let { if (it < 0) best.size else it }
@@ -53,6 +54,7 @@ class GlideDecoder(private val model: LanguageModel) {
                 best.add(at, candidate)
                 if (best.size > limit) best.removeAt(best.lastIndex)
             }
+        }
         }
         // Keep a literal path as a fallback. This lets a Vietnamese keyboard accept an
         // English word that is absent from the Vietnamese dictionary, while dictionary
