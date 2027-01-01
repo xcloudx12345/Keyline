@@ -268,6 +268,26 @@ class LanguageModel(
             .take(k).map { words[it] }
     }
 
+    /**
+     * Next-word choices plus short continuations attested together in the training corpus.
+     * Keep the top two single words; a well-supported phrase gets the third slot.
+     * This does not chain independent predictions into an unobserved phrase.
+     */
+    fun predictWithPhrases(prev: String?, k: Int): List<String> {
+        val single = predict(prev, k)
+        if (!vietnamese || k < 3) return single
+        val before = contextWord(prev)
+        if (before < 0) return single
+        val phrases = single.take(2).mapNotNull { first ->
+            val row = baseTriples[before to find(first)] ?: return@mapNotNull null
+            val best = row.next.indices.filter { !isBlocked(row.next[it]) }.maxByOrNull { row.count[it] }
+                ?: return@mapNotNull null
+            if (row.count[best] < MIN_PHRASE_COUNT || row.count[best].toDouble() / row.total < MIN_PHRASE_SHARE) null
+            else "$first ${words[row.next[best]]}"
+        }.distinct()
+        return (single.take(2) + phrases.take(1) + single.drop(2) + phrases.drop(1)).take(k)
+    }
+
     /** The final syllable for learning; the optional earlier syllable is only decoding context. */
     private fun contextWord(prev: String?): Int {
         val word = if (vietnamese) prev?.substringAfterLast(' ') else prev
@@ -627,6 +647,8 @@ class LanguageModel(
         private const val USER_PSEUDO_COUNT = 200.0
         private const val BIGRAM_MU = 3.0
         private const val TRIGRAM_MU = 5.0
+        private const val MIN_PHRASE_COUNT = 8
+        private const val MIN_PHRASE_SHARE = 0.6
 
         private fun nfc(w: String): String = Normalizer.normalize(w, Normalizer.Form.NFC)
 

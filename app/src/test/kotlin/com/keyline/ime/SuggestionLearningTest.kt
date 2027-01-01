@@ -114,6 +114,25 @@ class SuggestionLearningTest {
         assertTrue(kb.engine.decoder!!.languageModel.addedWords().isEmpty())
     }
 
+    @Test fun generatedPhraseCommitsAndUndoRestoresItsLearning() {
+        val field = kb.field(TEXT)
+        kb.keys("xin ")
+        val lm = kb.engine.decoder!!.languageModel
+        lm.loadTrigrams("xin\tchào\t1000\tbạn\t1000\n".reader())
+        // Refresh from the current editor context, then select the generated phrase.
+        kb.synced(field)
+        val refresh = KeylineService::class.java.getDeclaredMethod("refresh").apply { isAccessible = true }
+        refresh.invoke(kb.service)
+        val phrase = kb.bar().indexOf("chào bạn")
+        assertTrue(kb.bar().toString(), phrase >= 0)
+        val before = java.io.StringWriter().also(lm::writeUserData).toString()
+        kb.service.onSuggestion(phrase)
+        assertEquals("xin chào bạn ", field.toString())
+        kb.service.onBackspace()
+        assertEquals("xin ", field.toString())
+        assertEquals(before, java.io.StringWriter().also(lm::writeUserData).toString())
+    }
+
     private fun views(v: View): List<View> = listOf(v) + if (v is ViewGroup) (0 until v.childCount).flatMap { views(v.getChildAt(it)) } else emptyList()
 
     @Test fun aNameCanBeAddedIntentionallyInYourWords() {

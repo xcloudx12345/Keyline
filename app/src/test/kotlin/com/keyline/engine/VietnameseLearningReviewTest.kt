@@ -77,4 +77,18 @@ class VietnameseLearningReviewTest {
         assertTrue(restored.forget("Zorblax"))
         assertFalse(restored.knows("Zorblax"))
     }
+
+    @Test fun phrasesRequireObservedSupportAndNeverContainForgottenWords() {
+        val lm = model().apply {
+            loadBase("bạn\t100\nnhé\t100\n".reader())
+            loadBigrams("xin\t100\tchào\t100\nchào\t100\tbạn\t100\n".reader())
+        }
+        assertFalse("chào bạn" in lm.predictWithPhrases("xin", 8))
+        lm.loadTrigrams("xin\tchào\t100\tbạn\t100\n".reader())
+        assertEquals(lm.predict("xin", 2), lm.predictWithPhrases("xin", 8).take(2))
+        assertEquals("chào bạn", lm.predictWithPhrases("xin", 8)[2])
+        assertFalse(lm.predictWithPhrases("xin", 2).any { ' ' in it })
+        lm.forget("bạn")
+        assertFalse(lm.predictWithPhrases("xin", 8).any { "bạn" in it })
+    }
 }

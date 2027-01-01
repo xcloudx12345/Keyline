@@ -27,6 +27,10 @@ Thanh gợi ý có ba ô cố định: ứng viên tốt nhất ở giữa, các
 
 **Từ của bạn:** nhập thông thường chỉ cập nhật tần suất/ngữ cảnh của từ tiếng Việt đã biết hoặc đã duyệt. Từ lạ không tự được thêm, kể cả nhập lặp lại. Dùng **Thêm từ** để chủ động lưu tên riêng/viết tắt (một từ, tối đa 48 chữ cái, có thể kèm dấu nháy đơn). Các mục lạ từ phiên bản cũ nằm trong **Cần bạn duyệt**, không tham gia dự đoán và không làm tăng trọng số học cho đến khi được duyệt. Có thể xóa từng mục. Trạng thái duyệt được lưu và sao lưu cùng dữ liệu học; đây không phải bộ lọc hiểu nghĩa hoàn hảo.
 
+Gợi ý cụm tiếp diễn gồm hai âm tiết chỉ được sinh từ trigram có thật trong corpus của Keyline: ít nhất 8 lần và chiếm ít nhất 60% ngữ cảnh. Hai dự đoán đơn đầu được giữ; một cụm đủ điều kiện nằm ở ô thứ ba. Các mục còn lại cuộn ngang. Chấp nhận cụm học từng âm tiết, hoàn tác thu hồi cùng lượt học. Chưa đo chất lượng cụm trên tập giữ riêng.
+
+Xem [phân tích Laban và giới hạn bằng chứng](laban-analysis.md) để phân biệt cơ chế đã quan sát với phần chưa xác minh.
+
 Đơn vị mô hình là âm tiết cách nhau bằng khoảng trắng, không phải từ đã phân đoạn ngôn ngữ học. Tên riêng, tiếng lóng và văn bản trộn ngôn ngữ có thể cần chọn lại.
 
 ## Nguồn tham khảo hành vi

@@ -10,6 +10,20 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class BackupTest {
+    @Test fun vietnameseApprovalsAndReviewEntriesSurviveBackup() {
+        fun model() = com.keyline.engine.LanguageModel(vietnamese = true).apply { loadBase("xin\t100\n".reader()) }
+        val original = model().apply {
+            readUserData("u\tthqí\t1\n".reader())
+            addWord("Zorblax")
+        }
+        val data = java.io.StringWriter().also(original::writeUserData).toString()
+        val encoded = Backup(emptyMap(), "", mapOf(Language.VIETNAMESE to data), emptyList(), emptyList()).write()
+        val restored = model().apply { readUserData(Backup.read(encoded)!!.words.getValue(Language.VIETNAMESE).reader()) }
+        assertTrue(restored.knows("Zorblax"))
+        assertEquals(listOf("thqí"), restored.reviewWords().map { it.first })
+        assertTrue(restored.predict("xin", 20).none { it == "thqí" })
+    }
+
     @get:Rule
     val dir = TemporaryFolder()
 

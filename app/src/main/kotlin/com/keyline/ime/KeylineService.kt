@@ -1335,7 +1335,9 @@ class KeylineService :
         val before = currentInputConnection?.getTextBeforeCursor(CONTEXT_LENGTH, 0)?.toString()
         if (before == null || before.length < 2 || !before.endsWith(' ')) return emptyList()
         val prev = contextIn(before) ?: return emptyList()
-        return decoder.languageModel.predict(prev, MAX_PREDICTIONS).map { Suggestion(it, Kind.NEXT) }
+        val words = decoder.languageModel
+        val next = if (words.vietnamese) words.predictWithPhrases(prev, 8) else words.predict(prev, MAX_PREDICTIONS)
+        return next.map { Suggestion(it, Kind.NEXT) }
     }
 
     // ------------------------------------------------------------ committing
