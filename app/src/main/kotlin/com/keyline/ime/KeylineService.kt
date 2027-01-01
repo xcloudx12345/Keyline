@@ -724,8 +724,19 @@ class KeylineService :
             engine.noteChange()
         }
         ic.deleteSurroundingText(commit.text.length, 0)
-        typing = commit.typing
-        commitWord(word, addSpace = true, picked = true)
+        val caps = commit.word.takeIf { it.any(Char::isUpperCase) }?.let { word.mapIndexed { i, c ->
+            if (i < it.length && it[i].isUpperCase()) c.uppercaseChar() else c
+        }.joinToString("") } ?: word
+        typing = TypedWord(commit.typing.prev, commit.typing.shift).apply {
+            for (c in caps) {
+                val tap = Decoder.Tap.key(c, layout)
+                if (tap != null) {
+                    taps += tap
+                    capitals += c.isUpperCase()
+                } else if (c == '\'') apostrophes += taps.size
+            }
+        }
+        commitWord(caps, addSpace = true, picked = true)
         lastCommit?.let { glideChoices = it to choices }
         refresh()
         return true
