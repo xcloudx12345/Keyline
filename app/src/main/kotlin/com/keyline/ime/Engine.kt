@@ -46,6 +46,10 @@ class Engine private constructor(private val app: Context) {
     var decoder: Decoder? = null
         private set
 
+    /** English vocabulary used alongside Vietnamese for mixed-language glide input. */
+    internal var glideEnglishModel: LanguageModel? = null
+        private set
+
     init {
         Prefs.prefs(app).registerOnSharedPreferenceChangeListener(languageChanged)
         // Last, with everything above in place.
@@ -67,6 +71,7 @@ class Engine private constructor(private val app: Context) {
         save()
         language = other
         decoder = null
+        glideEnglishModel = null
         io.execute { load(other) }
     }
 
@@ -122,10 +127,19 @@ class Engine private constructor(private val app: Context) {
             }
         }
         val loaded = Decoder(words, touch)
+        val englishGlide = if (language == Language.VIETNAMESE) LanguageModel().apply {
+            try {
+                app.assets.open("words.txt").reader().use(::loadBase)
+                app.assets.open("bigrams.txt").reader().use(::loadBigrams)
+            } catch (e: IOException) {
+                Log.w(TAG, "Could not load the English glide dictionary", e)
+            }
+        } else null
         val keywords = if (emojiKeywords.isEmpty()) loadEmojiKeywords() else emojiKeywords
         main.post {
             if (language != this.language) return@post // switched again while loading
             decoder = loaded
+            glideEnglishModel = englishGlide
             emojiKeywords = keywords
             for (action in onReady) action()
             onReady.clear()
