@@ -196,7 +196,7 @@ class LanguageModel(
         if (p < 0) return NO_CONTEXT
         // The corpus mostly writes "café" as "cafe": what follows the one follows the other.
         val base = if (baseBigramMu > 0) basePairs[p] ?: basePairs[find(plain(words[p], layout))] else null
-        val first = if (vietnamese) find(prev?.substringBeforeLast(' ', "")) else -1
+        val first = if (vietnamese) contextWord(prev?.substringBeforeLast(' ', "")) else -1
         val triple = baseTriples[first to p]
         val user = bigrams[p]
         if (base == null && user == null && triple == null) return NO_CONTEXT
@@ -264,7 +264,14 @@ class LanguageModel(
     }
 
     /** The final syllable for learning; the optional earlier syllable is only decoding context. */
-    private fun contextWord(prev: String?): Int = find(if (vietnamese) prev?.substringAfterLast(' ') else prev)
+    private fun contextWord(prev: String?): Int {
+        val word = if (vietnamese) prev?.substringAfterLast(' ') else prev
+        val exact = find(word)
+        if (exact >= 0 || !vietnamese || word.isNullOrEmpty()) return exact
+        // Text pasted or typed with autocorrect off can still supply unaccented context.
+        return accented[plain(word, layout).lowercase()]?.filterNot(::isBlocked)
+            ?.maxByOrNull { logP0[it] } ?: -1
+    }
 
     /** Index of a word, as written or else in any case ("london" for London); -1 if unknown. */
     fun find(w: String?): Int {

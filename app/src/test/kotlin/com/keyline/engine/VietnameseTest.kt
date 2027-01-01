@@ -87,6 +87,14 @@ class VietnameseTest {
         assertTrue(lm.predict("chào", -1).isEmpty())
     }
 
+    @Test fun unaccentedTextBeforeTheCursorStillProvidesContext() {
+        val lm = LanguageModel(vietnamese = true).apply {
+            loadBase("tôi\t100\năn\t100\n".reader())
+            loadBigrams("tôi\t100\tăn\t100\n".reader())
+        }
+        assertEquals("ăn", lm.predict("toi", 1).single())
+    }
+
     @Test fun englishKeepsAValidPlainWord() {
         val lm = LanguageModel().apply { loadBase("ban\t10\nbàn\t100\n".reader()) }
         val decoder = Decoder(lm, TouchModel())
