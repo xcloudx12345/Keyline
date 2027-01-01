@@ -36,8 +36,27 @@ class VietnameseTypingTest {
 
     @Test fun fullKeyboardRestoresDStrokeAndTones() {
         val field = kb.field(TEXT)
-        kb.keys("tieng viet ")
+        kb.keys("di hoc tieng viet ")
+        assertEquals("đi học tiếng việt ", field.toString())
+    }
+
+    @Test fun theStripDecodesVietnameseWithoutAccentTaps() {
+        val field = kb.field(TEXT, full = false)
+        kb.strip("tieng")
+        kb.service.onSpace()
+        kb.strip("viet")
+        kb.service.onSpace()
         assertEquals("tiếng việt ", field.toString())
+    }
+
+    @Test fun undoRestorationKeepsTheOriginalUnaccentedInput() {
+        val field = kb.field(TEXT)
+        kb.keys("tieng ")
+        assertEquals("tiếng ", field.toString())
+        kb.service.onBackspace()
+        assertEquals("tieng", field.toString())
+        kb.service.onSpace()
+        assertEquals("tieng ", field.toString())
     }
 
     @Test fun autocorrectCanBeDisabled() {

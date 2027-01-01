@@ -77,7 +77,7 @@ fun main() {
         }
     """.trimIndent() + "\n"
     val output = File("build/reports/vietnamese/benchmark.json")
-    output.parentFile.mkdirs()
+    output.parentFile?.mkdirs()
     output.writeText(report)
     println(report)
 }
