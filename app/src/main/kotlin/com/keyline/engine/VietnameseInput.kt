@@ -66,7 +66,7 @@ object VietnameseInput {
                 } else settleTone(out, commandTone)
                 used = true
             } else if ((mode == VietnameseMode.TELEX && k == 'z' || mode == VietnameseMode.VNI && k == '0') &&
-                out.any { noTone(it) != it || lower(it) !in 'a'..'z' }) {
+                out.any { tone(it) > 0 || base(it) != lower(it) }) {
                 for (i in out.indices) {
                     val plain = base(out[i])
                     out[i] = if (out[i].isUpperCase()) plain.uppercaseChar() else plain
