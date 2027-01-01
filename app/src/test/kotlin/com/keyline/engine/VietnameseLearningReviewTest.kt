@@ -84,6 +84,10 @@ class VietnameseLearningReviewTest {
             loadBigrams("xin\t100\tchào\t100\nchào\t100\tbạn\t100\n".reader())
         }
         assertFalse("chào bạn" in lm.predictWithPhrases("xin", 8))
+        lm.loadTrigrams("xin\tchào\t7\tbạn\t7\n".reader())
+        assertFalse("chào bạn" in lm.predictWithPhrases("xin", 8))
+        lm.loadTrigrams("xin\tchào\t100\tbạn\t59\n".reader())
+        assertFalse("chào bạn" in lm.predictWithPhrases("xin", 8))
         lm.loadTrigrams("xin\tchào\t100\tbạn\t100\n".reader())
         assertEquals(lm.predict("xin", 2), lm.predictWithPhrases("xin", 8).take(2))
         assertEquals("chào bạn", lm.predictWithPhrases("xin", 8)[2])

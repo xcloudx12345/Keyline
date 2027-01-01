@@ -285,7 +285,7 @@ class LanguageModel(
             if (row.count[best] < MIN_PHRASE_COUNT || row.count[best].toDouble() / row.total < MIN_PHRASE_SHARE) null
             else "$first ${words[row.next[best]]}"
         }.distinct()
-        return (single.take(2) + phrases.take(1) + single.drop(2) + phrases.drop(1)).take(k)
+        return (single.take(2) + phrases + single.drop(2)).take(k)
     }
 
     /** The final syllable for learning; the optional earlier syllable is only decoding context. */
