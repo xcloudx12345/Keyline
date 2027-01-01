@@ -173,16 +173,20 @@ internal fun previousWordsIn(s: String): String? {
  * second after the first.
  */
 internal fun learnWords(words: LanguageModel, text: String, prev: String?): Boolean {
-    if (' ' !in text) return words.learn(withoutPossessive(text, words::contains), prev)
-    val first = text.substringBefore(' ')
-    val a = words.learn(first, prev)
-    val b = words.learn(text.substringAfter(' '), first)
-    return a || b
+    var before = prev
+    var learned = false
+    for (word in text.split(' ').filter { it.isNotEmpty() }) {
+        learned = words.learn(withoutPossessive(word, words::contains), before, allowNew = false) || learned
+        before = word
+    }
+    return learned
 }
 
 /** Takes back [learnWords]. */
 internal fun unlearnWords(words: LanguageModel, text: String, prev: String?) {
-    val first = text.substringBefore(' ')
-    words.unlearn(withoutPossessive(first, words::contains), prev)
-    if (' ' in text) words.unlearn(text.substringAfter(' '), first)
+    var before = prev
+    for (word in text.split(' ').filter { it.isNotEmpty() }) {
+        words.unlearn(withoutPossessive(word, words::contains), before)
+        before = word
+    }
 }

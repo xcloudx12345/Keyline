@@ -1,5 +1,6 @@
 package com.keyline.ime
 
+import android.app.AlertDialog
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
@@ -24,6 +25,7 @@ internal class WordsActivity : Screen() {
         class Note(val text: Int) : Row
         class Added(val word: String, val times: Int) : Row
         class Forgotten(val word: String) : Row
+        class Review(val word: String) : Row
     }
 
     private var rows: List<Row> = emptyList()
@@ -36,6 +38,7 @@ internal class WordsActivity : Screen() {
         find.visibility = View.GONE
         val top = vertical().apply {
             addView(titleBar(R.string.words))
+            addView(link(R.string.words_add, R.string.words_add_about, ::addWord))
             addView(find, inset(top = 4, bottom = 8))
         }
         val list = ListView(this).apply {
@@ -60,13 +63,20 @@ internal class WordsActivity : Screen() {
         val order = Collator.getInstance()
         val added = words.addedWords().sortedWith(compareBy(order) { it.first })
         val forgotten = words.forgottenWords().sortedWith(order)
+        val review = words.reviewWords().map { it.first }.sortedWith(order)
         // Only worth its room in a long list.
-        if (added.size + forgotten.size > FIND_FROM) find.visibility = View.VISIBLE
+        if (added.size + forgotten.size + review.size > FIND_FROM) find.visibility = View.VISIBLE
         val addedFound = added.filter { isFound(it.first) }
         val forgottenFound = forgotten.filter(::isFound)
         rows = buildList {
             if (sought.isEmpty()) add(Row.Note(if (added.isEmpty()) R.string.words_none else R.string.words_about))
             addedFound.mapTo(this) { (word, times) -> Row.Added(word, times) }
+            val reviewFound = review.filter(::isFound)
+            if (reviewFound.isNotEmpty()) {
+                add(Row.Heading(R.string.words_review))
+                add(Row.Note(R.string.words_review_about))
+                reviewFound.mapTo(this) { Row.Review(it) }
+            }
             if (forgottenFound.isNotEmpty()) {
                 add(Row.Heading(R.string.words_forgotten))
                 forgottenFound.mapTo(this) { Row.Forgotten(it) }
@@ -81,6 +91,29 @@ internal class WordsActivity : Screen() {
         show()
     }
 
+    private fun addWord() {
+        val word = field(R.string.words_find, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, 48)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.words_add)
+            .setView(vertical().apply { pad(24, 12, 24, 0); addView(word) })
+            .setPositiveButton(R.string.words_add, null)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val model = Engine.get(this).decoder?.languageModel ?: return@setOnClickListener
+            if (!model.addWord(word.text.toString().trim())) {
+                word.error = getString(R.string.words_invalid)
+            } else {
+                Engine.get(this).noteChange()
+                Engine.get(this).save()
+                show()
+                dialog.dismiss()
+            }
+        }
+        word.requestFocus()
+    }
+
     /** The rows, in views used again as they scroll: there may be thousands. */
     private inner class Rows : BaseAdapter() {
         override fun getCount() = rows.size
@@ -89,13 +122,14 @@ internal class WordsActivity : Screen() {
         override fun areAllItemsEnabled() = false
         override fun isEnabled(i: Int) = false // only the buttons in them
         override fun getViewTypeCount() = 1
-        override fun getItemViewType(i: Int) = if (rows[i] is Row.Added || rows[i] is Row.Forgotten) 0 else IGNORE_ITEM_VIEW_TYPE
+        override fun getItemViewType(i: Int) = if (rows[i] is Row.Added || rows[i] is Row.Forgotten || rows[i] is Row.Review) 0 else IGNORE_ITEM_VIEW_TYPE
 
         override fun getView(i: Int, old: View?, parent: ViewGroup): View = when (val row = rows[i]) {
             is Row.Heading -> header(row.title)
             is Row.Note -> note(row.text)
             is Row.Added -> (old as? WordRow ?: WordRow()).apply { show(row) }
             is Row.Forgotten -> (old as? WordRow ?: WordRow()).apply { show(row) }
+            is Row.Review -> (old as? WordRow ?: WordRow()).apply { show(row) }
         }
     }
 
@@ -140,7 +174,21 @@ internal class WordsActivity : Screen() {
             allow.setOnClickListener { change { allow(row.word) } }
         }
 
+        fun show(row: Row.Review) {
+            word.text = row.word
+            times.text = getString(R.string.words_review_status)
+            times.visibility = View.VISIBLE
+            allow.visibility = View.VISIBLE
+            remove.visibility = View.VISIBLE
+            allow.text = getString(R.string.words_approve)
+            allow.contentDescription = getString(R.string.words_approve_word, row.word)
+            allow.setOnClickListener { change { addWord(row.word) } }
+            remove.contentDescription = getString(R.string.words_remove, row.word)
+            remove.setOnClickListener { change { forget(row.word) } }
+        }
+
         private fun set(added: Boolean) {
+            allow.text = getString(R.string.words_allow)
             times.visibility = if (added) View.VISIBLE else View.GONE
             remove.visibility = if (added) View.VISIBLE else View.GONE
             allow.visibility = if (added) View.GONE else View.VISIBLE

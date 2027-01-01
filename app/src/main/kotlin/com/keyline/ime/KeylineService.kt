@@ -1412,7 +1412,7 @@ class KeylineService :
         val learned = learnWords(decoder.languageModel, word, typing.prev)
         // A name capitalized by hand mid-sentence keeps its capital from now on.
         val name = withoutPossessive(word, decoder.languageModel::contains)
-        if (typing.capitalizedByUser && typing.shift == Shift.ONCE && ' ' !in name && name == name.lowercase()) {
+        if (learned && typing.capitalizedByUser && typing.shift == Shift.ONCE && ' ' !in name && name == name.lowercase()) {
             decoder.languageModel.setForm(applyCase(name, Shift.ONCE))
         }
         val layout = decoder.languageModel.layout
@@ -1435,7 +1435,7 @@ class KeylineService :
         val words = engine.decoder?.languageModel
         var learned = false
         if (field.learning && words != null) {
-            learned = words.learn(word, prev)
+            learned = learnWords(words, word, prev)
             engine.noteChange()
         }
         // Backspace straight after takes the whole word back out (no taps to reopen).

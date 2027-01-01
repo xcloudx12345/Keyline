@@ -86,7 +86,7 @@ class InputPolishTest {
         assertTrue(kb.bar().toString(), "chào" in kb.bar().take(3))
         kb.layOut()
         val bar = part<SuggestionBar>("suggestions")
-        assertEquals(listOf(0, 1, 2), listOf(1, 3, 5).map { bar.at(bar.area.left + bar.area.width() * it / 6) })
+        assertEquals(listOf(1, 0, 2), listOf(1, 3, 5).map { bar.at(bar.area.left + bar.area.width() * it / 6) })
     }
 
     @Test fun aHorizontalLetterSwipeNeverInsertsSpaceOrDeletesTextWithGlideOff() {

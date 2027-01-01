@@ -1038,8 +1038,8 @@ internal class KeylineView(context: Context) : View(context) {
         maybeDeleteWords(p)
     }
 
-    /** Horizontal movement across full letter keys belongs to glide, never space or delete. */
-    private fun fullLetterSwipe(p: Pointer): Boolean = base == Base.FULL && !symbols && !searching && p.key?.isLetter == true
+    /** Full-layout keys, including symbols and controls, never use horizontal space/delete gestures. */
+    private fun fullHorizontalGesturesDisabled(): Boolean = base == Base.FULL && !searching && panel == Panel.NONE
 
     /**
      * Whether swipes that start on a key work: on the full, symbol and number
@@ -1074,7 +1074,7 @@ internal class KeylineView(context: Context) : View(context) {
         }
         if (!p.swiping) return
         invalidate() // drops the key's pressed look; the swipe guide and the keys' lean follow the finger
-        if (!fullLetterSwipe(p)) maybeDeleteWords(p)
+        if (!fullHorizontalGesturesDisabled()) maybeDeleteWords(p)
     }
 
     private fun recordGlide(p: Pointer, x: Float, y: Float) {
@@ -1286,7 +1286,7 @@ internal class KeylineView(context: Context) : View(context) {
                 click()
                 if (searching) showSearchResults() else enter()
             }
-            swipedRight(p) && !fullLetterSwipe(p) -> space()
+            swipedRight(p) && !fullHorizontalGesturesDisabled() -> space()
         }
     }
 
