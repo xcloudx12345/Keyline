@@ -57,13 +57,23 @@ class GlideDecoderTest {
     }
     @Test fun englishDictionaryProvidesWordsWithRepeatedLetters() {
         val english = LanguageModel().apply { loadBase("flutter\t100\nhello\t80\n".reader()) }
-        val bilingual = GlideDecoder(lm, listOf(english))
-        assertEquals("flutter", bilingual.decode(path("flutter"), centers, "xin chào").first().word)
+        val decoder = GlideDecoder(english)
+        assertEquals("flutter", decoder.decode(path("flutter"), centers, null).first().word)
     }
 
     @Test fun confidentVietnameseMatchStaysAheadOfEnglishFallback() {
         val english = LanguageModel().apply { loadBase("chao\t1000\n".reader()) }
         val bilingual = GlideDecoder(lm, listOf(english))
         assertEquals("chào", bilingual.decode(path("chao"), centers, "xin").first().word)
+    }
+
+    @Test fun vietnameseRejectsRawPathStringsAndEnglishFallbacks() {
+        val vietnamese = LanguageModel(vietnamese = true).apply { loadBase("xin\t100\nchào\t100\n".reader()) }
+        val english = LanguageModel().apply { loadBase("flutter\t100\n".reader()) }
+        val decoder = GlideDecoder(vietnamese, listOf(english))
+        for (word in listOf("flutter", "cvghgfdasasdfgyuiop", "chao")) {
+            val choices = decoder.decode(path(word), centers, null)
+            assertTrue("$word: $choices", choices.all { vietnamese.knows(it.word) })
+        }
     }
 }
