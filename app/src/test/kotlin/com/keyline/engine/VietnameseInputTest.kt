@@ -34,7 +34,7 @@ class VietnameseInputTest {
 
     @Test fun escapingAndRemovingModifiersIsDeterministic() {
         check(VietnameseMode.TELEX, mapOf("ass" to "as", "aaa" to "aa", "ddd" to "dd", "asf" to "à", "aasz" to "a"))
-        check(VietnameseMode.VNI, mapOf("a11" to "a1", "a660" to "a6", "a610" to "a", "123" to "123", "abc9" to "abc9"))
+        check(VietnameseMode.VNI, mapOf("a11" to "a1", "a660" to "a60", "a610" to "a", "123" to "123", "abc9" to "abc9"))
     }
 
     @Test fun deletingAKeyReplaysExactlyThePreviousState() {
@@ -43,5 +43,11 @@ class VietnameseInputTest {
         assertEquals("tiêng", VietnameseInput.compose(raw.dropLast(1), VietnameseMode.TELEX))
         assertEquals("tiên", VietnameseInput.compose(raw.dropLast(2), VietnameseMode.TELEX))
         assertEquals("hello123", VietnameseInput.compose("hello123", VietnameseMode.PREDICT))
+    }
+    @Test fun literalDigitsRemainLiteralWhenNoToneOrShapePrecedesThem() {
+        assertEquals("120", VietnameseInput.compose("120", VietnameseMode.VNI))
+        assertEquals("abc9", VietnameseInput.compose("abc9", VietnameseMode.VNI))
+        assertEquals("â", VietnameseInput.compose("a6", VietnameseMode.VNI))
+        assertEquals("á", VietnameseInput.compose("a1", VietnameseMode.VNI))
     }
 }

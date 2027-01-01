@@ -55,4 +55,15 @@ class GlideDecoderTest {
         val trace = path("xin").map { GlideDecoder.Point(it.x + 0.1f, it.y) }
         assertEquals("xin", decoder.decode(trace, shifted, null).first().word)
     }
+    @Test fun englishDictionaryProvidesWordsWithRepeatedLetters() {
+        val english = LanguageModel().apply { loadBase("flutter\t100\nhello\t80\n".reader()) }
+        val bilingual = GlideDecoder(lm, listOf(english))
+        assertEquals("flutter", bilingual.decode(path("flutter"), centers, "xin chào").first().word)
+    }
+
+    @Test fun confidentVietnameseMatchStaysAheadOfEnglishFallback() {
+        val english = LanguageModel().apply { loadBase("chao\t1000\n".reader()) }
+        val bilingual = GlideDecoder(lm, listOf(english))
+        assertEquals("chào", bilingual.decode(path("chao"), centers, "xin").first().word)
+    }
 }
