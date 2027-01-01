@@ -31,6 +31,8 @@ import kotlin.math.max
 class LanguageModel(
     /** The letters words are typed with, and where they are. */
     val layout: Layout = Layout.ENGLISH,
+    /** Vietnamese syllables share plain keys; rank their tones using sentence context. */
+    val vietnamese: Boolean = false,
 ) {
     private val words = ArrayList<String>()
 
@@ -78,6 +80,9 @@ class LanguageModel(
     /** Corpus word pairs, by first word. */
     private val basePairs = HashMap<Int, Followers>()
 
+    /** Vietnamese: followers of the two preceding syllables, trained separately from held-out text. */
+    private val baseTriples = HashMap<Pair<Int, Int>, Followers>()
+
     /**
      * For words with other accents: how often each comes right before punctuation,
      * of all the times it is written, so "con él." is told from "con el coche".
@@ -88,7 +93,7 @@ class LanguageModel(
     private class Followers(val next: IntArray, val count: IntArray, val total: Int)
 
     /** For tuning: smoothing of corpus pairs toward P0; 0 or less ignores them. */
-    var baseBigramMu = DEFAULT_BASE_BIGRAM_MU
+    var baseBigramMu = if (vietnamese) 20.0 else DEFAULT_BASE_BIGRAM_MU
 
     val size: Int
         get() = words.size
@@ -113,7 +118,7 @@ class LanguageModel(
         BufferedReader(input).forEachLine { line ->
             val tab = line.indexOf('\t')
             if (tab <= 0) return@forEachLine
-            val w = line.substring(0, tab)
+            val w = nfc(line.substring(0, tab))
             val c = line.substring(tab + 1).trim().toLongOrNull() ?: return@forEachLine
             if (c <= 0 || keyOf(w, layout) == null) return@forEachLine
             counts[w] = (counts[w] ?: 0) + c
@@ -153,6 +158,26 @@ class LanguageModel(
         }
     }
 
+    /** Loads "first TAB prev TAB total TAB next TAB count ...", after the dictionary. */
+    fun loadTrigrams(input: Reader) {
+        BufferedReader(input).forEachLine { line ->
+            val p = line.split('\t')
+            if (p.size < 5) return@forEachLine
+            val first = find(p[0])
+            val prev = find(p[1])
+            val total = p[2].toIntOrNull() ?: return@forEachLine
+            if (first < 0 || prev < 0 || total <= 0) return@forEachLine
+            val pairs = (3 until p.size - 1 step 2).mapNotNull { i ->
+                val next = find(p[i])
+                val count = p[i + 1].toIntOrNull() ?: 0
+                if (next < 0 || count <= 0) null else next to count
+            }
+            if (pairs.isNotEmpty()) baseTriples[first to prev] = Followers(
+                pairs.map { it.first }.toIntArray(), pairs.map { it.second }.toIntArray(), total,
+            )
+        }
+    }
+
     /**
      * log P(w | prev) for every word, cheaply: words seen after `prev` (in the
      * corpus or by the user) have their own value; every other word is its
@@ -167,12 +192,14 @@ class LanguageModel(
 
     /** The distribution of the word after [prev] (null or unknown: no context). */
     fun context(prev: String?): Context {
-        val p = find(prev)
+        val p = contextWord(prev)
         if (p < 0) return NO_CONTEXT
         // The corpus mostly writes "café" as "cafe": what follows the one follows the other.
         val base = if (baseBigramMu > 0) basePairs[p] ?: basePairs[find(plain(words[p], layout))] else null
+        val first = if (vietnamese) find(prev?.substringBeforeLast(' ', "")) else -1
+        val triple = baseTriples[first to p]
         val user = bigrams[p]
-        if (base == null && user == null) return NO_CONTEXT
+        if (base == null && user == null && triple == null) return NO_CONTEXT
 
         // Level 1: corpus pairs over P0.
         val p1 = HashMap<Int, Double>()
@@ -186,6 +213,20 @@ class LanguageModel(
             for ((i, w) in base.next.withIndex()) {
                 p1[w] = base.count[i] / denom + rest1 * exp(logP0[w].toDouble())
             }
+        }
+
+        // A three-syllable phrase backs off to the bigram distribution, including its unlisted mass.
+        if (triple != null) {
+            val denom = triple.total + TRIGRAM_MU
+            val listed = triple.count.sumOf { it.toDouble() }
+            val backoff = (TRIGRAM_MU + max(0.0, triple.total - listed)) / denom
+            val below = HashMap(p1)
+            for ((w, q) in below) p1[w] = backoff * q
+            for ((i, w) in triple.next.withIndex()) {
+                val q = below[w] ?: (rest1 * exp(logP0[w].toDouble()))
+                p1[w] = triple.count[i] / denom + backoff * q
+            }
+            rest1 *= backoff
         }
 
         // Level 2: the user's pairs over level 1.
@@ -208,22 +249,31 @@ class LanguageModel(
      * The words most likely to follow [prev], best first, at most [k]: only words
      * actually seen after it, never forgotten ones.
      */
-    fun predict(prev: String?, k: Int): List<String> =
-        context(prev).seen.entries
-            .sortedByDescending { it.value }
-            .asSequence()
-            .filterNot { isBlocked(it.key) }
-            .take(k)
-            .map { words[it.key] }
-            .toMutableList()
+    fun predict(prev: String?, k: Int): List<String> {
+        if (k <= 0) return emptyList()
+        val context = context(prev)
+        val seen = context.seen.entries.sortedByDescending { it.value }
+            .filterNot { isBlocked(it.key) }.map { it.key }
+        if (!vietnamese) return seen.take(k).map { words[it] }
+        // Offer useful common syllables for an unseen context too; forgotten words stay excluded.
+        val candidates = seen + (0 until size).asSequence().filterNot(::isBlocked)
+            .filter { it !in context.seen }.sortedByDescending { logP0[it] }
+            .take(k).toList()
+        return candidates.distinct().sortedByDescending { context.seen[it] ?: (logP0[it] + context.rest) }
+            .take(k).map { words[it] }
+    }
+
+    /** The final syllable for learning; the optional earlier syllable is only decoding context. */
+    private fun contextWord(prev: String?): Int = find(if (vietnamese) prev?.substringAfterLast(' ') else prev)
 
     /** Index of a word, as written or else in any case ("london" for London); -1 if unknown. */
     fun find(w: String?): Int {
         if (w.isNullOrEmpty()) return -1
-        return index[w] ?: lowerIndex[w.lowercase()] ?: -1
+        val normalized = nfc(w)
+        return index[normalized] ?: lowerIndex[normalized.lowercase()] ?: -1
     }
 
-    operator fun contains(w: String): Boolean = w in index
+    operator fun contains(w: String): Boolean = nfc(w) in index
 
     /**
      * Loads "word TAB ends TAB total" lines (from tools/build_spanish.py): of the
@@ -382,7 +432,7 @@ class LanguageModel(
         blocked[i] = false // written on purpose: no longer forgotten
         userCount[i]++
         userTotal++
-        val p = find(prev)
+        val p = contextWord(prev)
         if (p >= 0 && (p in bigrams || bigrams.size < MAX_BIGRAM_CONTEXTS)) addPair(p, i, 1)
         recomputeWritten()
         return true
@@ -394,7 +444,7 @@ class LanguageModel(
         if (i < 0 || userCount[i] == 0) return
         userCount[i]--
         userTotal--
-        val p = find(prev)
+        val p = contextWord(prev)
         val row = bigrams[p]
         if (row != null && i in row) {
             if (row.addTo(i, -1) <= 0) row.remove(i)
@@ -418,10 +468,11 @@ class LanguageModel(
      * else as written.
      */
     fun canonical(w: String): String {
-        if (w in index) return w
-        val lower = w.lowercase()
+        val normalized = nfc(w)
+        if (normalized in index) return normalized
+        val lower = normalized.lowercase()
         lowerIndex[lower]?.let { return words[it] }
-        return if (w.length > 1 && w.substring(1) == w.substring(1).lowercase()) lower else w
+        return if (normalized.length > 1 && normalized.substring(1) == normalized.substring(1).lowercase()) lower else normalized
     }
 
     fun clearUserData() {
@@ -528,6 +579,9 @@ class LanguageModel(
         private const val USER_WEIGHT = 0.15
         private const val USER_PSEUDO_COUNT = 200.0
         private const val BIGRAM_MU = 3.0
+        private const val TRIGRAM_MU = 5.0
+
+        private fun nfc(w: String): String = Normalizer.normalize(w, Normalizer.Form.NFC)
 
         /** Smoothing of the corpus word pairs toward P0; tuned on held-out sentences. */
         private const val DEFAULT_BASE_BIGRAM_MU = 100.0
@@ -573,8 +627,9 @@ class LanguageModel(
         /** [w] with its letters' accents off: "Café" as "Cafe". The layout's own letters stay, as ñ in Spanish. */
         fun plain(w: String, layout: Layout = Layout.ENGLISH): String {
             if (w.all { it < '\u0080' }) return w
-            return String(CharArray(w.length) {
-                val c = w[it]
+            val normalized = nfc(w)
+            return String(CharArray(normalized.length) {
+                val c = normalized[it]
                 val l = if (c < '\u0080' || layout.isOwnLetter(c)) -1 else letterOf(c, layout)
                 if (l < 0) c else if (c.isUpperCase()) layout.char(l).uppercaseChar() else layout.char(l)
             })
@@ -588,7 +643,7 @@ class LanguageModel(
             if (w == null) return null
             val k = ByteArray(w.length)
             var n = 0
-            for (c in w) {
+            for (c in nfc(w)) {
                 val l = letterOf(c, layout)
                 if (l >= 0) k[n++] = l.toByte() else if (c.isLetter()) return null
             }

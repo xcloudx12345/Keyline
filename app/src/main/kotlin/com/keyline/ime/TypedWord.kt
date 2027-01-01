@@ -155,6 +155,15 @@ internal fun isWordChar(c: Char) = c.isLetter() || c == '\''
 /** The last word of [s], ignoring trailing spaces; null after punctuation, or at a fresh sentence. */
 internal fun previousWordIn(s: String): String? = s.trimEnd(' ').takeLastWhile(::isWordChar).ifEmpty { null }
 
+/** Up to two preceding words in this sentence, for Vietnamese syllable context. */
+internal fun previousWordsIn(s: String): String? {
+    val end = s.trimEnd(' ')
+    val last = end.takeLastWhile(::isWordChar).ifEmpty { return null }
+    val before = end.dropLast(last.length).trimEnd(' ')
+    val earlier = before.takeLastWhile(::isWordChar)
+    return if (earlier.isEmpty()) last else "$earlier $last"
+}
+
 /**
  * Learns what was accepted: one word, or two (a missed space, "of the"), the
  * second after the first.

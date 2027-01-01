@@ -76,3 +76,12 @@ tasks.register<JavaExec>("simulate") {
     mainClass = "SimulateKt"
     workingDir = rootDir
 }
+
+// Measures the Vietnamese model on held-out text prepared by build_vietnamese.py.
+tasks.register<JavaExec>("vietnameseBenchmark") {
+    val tests = tasks.named<Test>("testDebugUnitTest")
+    dependsOn("compileDebugUnitTestSources")
+    classpath = files(tests.map { it.classpath })
+    mainClass = "VietnameseBenchmarkKt"
+    workingDir = rootDir
+}

@@ -1,0 +1,72 @@
+# Original conversational examples authored for Keyline; CC BY-SA 4.0.
+# Short everyday phrases supplement the news genre of the UD training split.
+Xin chào bạn.
+Chào buổi sáng.
+Chào buổi tối.
+Cảm ơn bạn rất nhiều.
+Cảm ơn anh đã giúp tôi.
+Cảm ơn chị nhiều nhé.
+Không có gì đâu.
+Không sao đâu bạn.
+Xin lỗi bạn nhé.
+Hẹn gặp lại bạn.
+Hẹn gặp bạn ngày mai.
+Chúc bạn ngủ ngon.
+Chúc mừng sinh nhật bạn.
+Chúc bạn một ngày tốt lành.
+Bạn có khỏe không?
+Tôi vẫn khỏe cảm ơn bạn.
+Bạn đang làm gì vậy?
+Tôi đang làm việc ở nhà.
+Tôi đang học tiếng Việt.
+Mình đang học bài.
+Hôm nay bạn có rảnh không?
+Hôm nay trời đẹp quá.
+Hôm nay trời mưa rất to.
+Ngày mai chúng ta gặp nhau nhé.
+Bạn muốn ăn gì?
+Tôi muốn uống cà phê.
+Cho tôi một ly nước.
+Mình đi ăn cơm nhé.
+Tôi đã ăn cơm rồi.
+Tôi chưa ăn cơm.
+Bạn đã về nhà chưa?
+Tôi đang trên đường về nhà.
+Tôi sẽ về nhà sớm.
+Bạn đến đây lúc mấy giờ?
+Chúng ta gặp nhau lúc bảy giờ.
+Tôi sẽ gọi lại cho bạn.
+Bạn gọi cho tôi nhé.
+Bạn gửi tin nhắn cho tôi nhé.
+Tôi đã nhận được tin nhắn.
+Tôi không hiểu câu này.
+Bạn có thể nói lại không?
+Bạn có thể giúp tôi được không?
+Được rồi cảm ơn bạn.
+Tôi đồng ý với bạn.
+Tôi rất vui được gặp bạn.
+Rất hân hạnh được làm quen.
+Gia đình bạn có khỏe không?
+Tôi yêu gia đình của mình.
+Tôi thích học ngôn ngữ mới.
+Tiếng Việt rất thú vị.
+Bàn phím tiếng Việt có gợi ý từ.
+Tôi đã đặt sách lên bàn.
+Bạn là người bạn tốt.
+Tôi muốn mua vé tàu.
+Nhà ga ở đâu vậy?
+Cửa hàng này mở cửa lúc mấy giờ?
+Bạn vui lòng chờ một chút.
+Mình sẽ trả lời sau nhé.
+Tôi bận một chút.
+Chúng ta đi chơi vào cuối tuần.
+Chúc bạn cuối tuần vui vẻ.
+Tôi cần kiểm tra lại thông tin.
+Bạn kiểm tra hộ tôi nhé.
+Tôi sẽ gửi tài liệu qua thư điện tử.
+Cuộc họp bắt đầu lúc chín giờ.
+Tôi đã hoàn thành công việc.
+Chúng ta cùng cố gắng nhé.
+Đi đường cẩn thận nhé.
+Về đến nhà thì nhắn mình nhé.
+Mai gặp lại nhé.

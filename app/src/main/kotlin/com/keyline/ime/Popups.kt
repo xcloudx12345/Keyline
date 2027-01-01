@@ -47,10 +47,16 @@ internal class Popups(private val view: View, private val look: Look) {
         val anchor: RectF,
         val left: Float,
         val cell: Float,
+        val columns: Int,
+        val top: Float,
+        val bottom: Float,
         var selected: Int,
         /** Does what the choice at an index is for. */
         val onPick: (Int) -> Unit,
-    )
+    ) {
+        val rows: Int get() = (items.size + columns - 1) / columns
+        val rowHeight: Float get() = (bottom - top) / rows
+    }
 
     var choices: Choices? = null
         private set
@@ -166,12 +172,20 @@ internal class Popups(private val view: View, private val look: Look) {
     ) {
         preview = null
         // The first choice over the anchor, the rest to its right, kept on screen.
-        val total = items.size * cell + 2 * pen.dp(4)
+        // Vietnamese can offer 18 vowel/tone variants. Wrap those into readable
+        // rows; every choice must remain inside the keyboard width.
+        val columns = if (kind == Kind.KEY) min(items.size, max(1, ((view.width - pen.dp(12)) / pen.dp(36)).toInt())) else items.size
+        val fittedCell = min(cell, (view.width - pen.dp(12)) / columns)
+        val rows = (items.size + columns - 1) / columns
+        val singleTop = if (kind == Kind.KEY) top(anchor) else max(-band, anchor.top - pen.dp(4) - pen.dp(54))
+        val bottom = if (kind == Kind.KEY) anchor.top - neck(anchor, singleTop) else singleTop + pen.dp(54)
+        val top = if (rows == 1) singleTop else max(-band, bottom - rows * pen.dp(40))
+        val total = columns * fittedCell + 2 * pen.dp(4)
         val left = max(
             pen.dp(2),
-            min(view.width - total - pen.dp(2), anchor.centerX() - cell / 2f - pen.dp(4)),
+            min(view.width - total - pen.dp(2), anchor.centerX() - fittedCell / 2f - pen.dp(4)),
         )
-        choices = Choices(kind, p, items, RectF(anchor), left, cell, selected, onPick)
+        choices = Choices(kind, p, items, RectF(anchor), left, fittedCell, columns, top, bottom, selected, onPick)
         follow(p)
         view.bump()
         view.invalidate()
@@ -180,7 +194,10 @@ internal class Popups(private val view: View, private val look: Look) {
     /** If [p] holds a row open, moves to the choice under it (past either end, that end). */
     fun follow(p: Pointer): Boolean {
         val row = choices?.takeIf { it.owner === p } ?: return false
-        val i = floor((p.x - row.left - pen.dp(4)) / row.cell).toInt().coerceIn(row.items.indices)
+        val column = floor((p.x - row.left - pen.dp(4)) / row.cell).toInt().coerceIn(0, row.columns - 1)
+        // Row zero is closest to the held key; slide upward for further tones.
+        val r = floor((row.bottom - p.y) / row.rowHeight).toInt().coerceIn(0, row.rows - 1)
+        val i = (r * row.columns + column).coerceAtMost(row.items.lastIndex)
         if (i != row.selected) {
             row.selected = i
             view.invalidate()
@@ -197,13 +214,11 @@ internal class Popups(private val view: View, private val look: Look) {
         val r = row.anchor
         val pad = pen.dp(4)
         val l = row.left
-        val right = l + row.items.size * row.cell + 2 * pad
-        val t: Float
-        val b: Float
+        val right = l + row.columns * row.cell + 2 * pad
+        val t = row.top
+        val b = row.bottom
         path.reset()
         if (row.kind == Kind.KEY) {
-            t = top(r)
-            b = r.top - neck(r, t)
             path.moveTo(l, t)
             path.lineTo(right, t)
             path.lineTo(right, b)
@@ -216,8 +231,6 @@ internal class Popups(private val view: View, private val look: Look) {
             path.lineTo(l, b)
             path.close()
         } else {
-            t = max(-band, r.top - pen.dp(4) - pen.dp(54))
-            b = t + pen.dp(54)
             path.addRect(l, t, right, b, Path.Direction.CW)
         }
         drawShape(c, 1f)
@@ -225,14 +238,16 @@ internal class Popups(private val view: View, private val look: Look) {
         paint.textSize = pen.sp(row.kind.textSize)
         paint.typeface = pen.medium
         row.items.forEachIndexed { i, item ->
-            val left = l + pad + i * row.cell
+            val left = l + pad + (i % row.columns) * row.cell
+            val cellBottom = b - (i / row.columns) * row.rowHeight
+            val cellTop = cellBottom - row.rowHeight
             val on = i == row.selected
             if (on) {
                 paint.color = colors.accent
-                c.drawRect(left + pen.dp(2), t + pen.dp(4), left + row.cell - pen.dp(2), b - pen.dp(4), paint)
+                c.drawRect(left + pen.dp(2), cellTop + pen.dp(4), left + row.cell - pen.dp(2), cellBottom - pen.dp(4), paint)
             }
             paint.color = if (on) colors.accentText else colors.text // color emoji ignore it
-            pen.centered(c, item, left + row.cell / 2f, (t + b) / 2f)
+            pen.centered(c, item, left + row.cell / 2f, (cellTop + cellBottom) / 2f)
         }
         paint.typeface = pen.regular
     }

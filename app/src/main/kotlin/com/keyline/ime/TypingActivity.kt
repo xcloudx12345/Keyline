@@ -86,6 +86,7 @@ internal class TypingActivity : Screen() {
         private val LANGUAGE_NAMES = mapOf(
             Language.ENGLISH to R.string.language_english,
             Language.SPANISH to R.string.language_spanish,
+            Language.VIETNAMESE to R.string.language_vietnamese,
         )
 
         /** The language, whether it corrects, and how many shortcuts there are. */

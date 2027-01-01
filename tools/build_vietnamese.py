@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Reproducibly build the Vietnamese syllable model; all downloads are build-time only.
+
+python3 tools/build_vietnamese.py --download
+python3 tools/build_vietnamese.py --check  # cached sources; compare committed assets
+
+Sources and attribution: docs/vietnamese.md. Runtime requires no network.
+"""
+import argparse
+from collections import Counter, defaultdict
+import hashlib
+import json
+from pathlib import Path
+import re
+import unicodedata
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[1]
+FREQUENCY_REV = "f8a65e6ddc17e0baa2e366a909986798d8dbe55b"
+UD_REV = "c1a8853e9ba599e0c0825f5960a1d7cdd2712ea3"
+SOURCES = {
+    "frequency.txt": (
+        f"https://raw.githubusercontent.com/hermitdave/FrequencyWords/{FREQUENCY_REV}/content/2018/vi/vi_50k.txt",
+        "4d40d928ece7d813bb4328968ed8c32ccc4f08d9"),
+    "train.conllu": (
+        f"https://raw.githubusercontent.com/UniversalDependencies/UD_Vietnamese-VTB/{UD_REV}/vi_vtb-ud-train.conllu",
+        "b9770becafcda80e7dd432151c19e65ed4fff852"),
+    "dev.conllu": (
+        f"https://raw.githubusercontent.com/UniversalDependencies/UD_Vietnamese-VTB/{UD_REV}/vi_vtb-ud-dev.conllu",
+        "aa3e2b59e85c8c54c28ea9f8da814f1368b63f80"),
+    "LICENSE.txt": (
+        f"https://raw.githubusercontent.com/UniversalDependencies/UD_Vietnamese-VTB/{UD_REV}/LICENSE.txt",
+        "410c7bb01820c06bc0d42b04c01687491ce2dc5c"),
+}
+VOWELS = "aàáảãạăằắẳẵặâầấẩẫậeèéẻẽẹêềếểễệiìíỉĩịoòóỏõọôồốổỗộơờớởỡợuùúủũụưừứửữựyỳýỷỹỵ"
+ALPHABET = set("abcdefghijklmnopqrstuvwxyzđ" + VOWELS)
+MAX_WORDS = 20000
+
+
+def nfc(text):
+    return unicodedata.normalize("NFC", text)
+
+
+def valid(word):
+    return 1 <= len(word) <= 24 and all(c in ALPHABET for c in word)
+
+
+def segments(text):
+    """Space-separated Vietnamese syllables; punctuation/digits break context."""
+    # Keep every non-space token, including numbers, to prevent pairs across them.
+    tokens = re.findall(r"[^\W\d_]+|\d+|[^\w\s]|_", nfc(text).lower())
+    run = []
+    for token in tokens:
+        if valid(token):
+            run.append(token)
+        elif run:
+            yield run
+            run = []
+    if run:
+        yield run
+
+
+def conllu_sentences(text):
+    for line in text.splitlines():
+        if line.startswith("# text ="):
+            yield nfc(line.partition("=")[2].strip())
+
+
+def build(freq_text, train_text, conversation):
+    frequencies = Counter()
+    for line in freq_text.splitlines():
+        parts = line.split()
+        if len(parts) != 2:
+            continue
+        word = nfc(parts[0]).lower()
+        if valid(word) and parts[1].isdigit() and int(parts[1]) >= 3:
+            frequencies[word] += int(parts[1])
+    train = list(dict.fromkeys(conllu_sentences(train_text)))
+    examples = [nfc(line.strip()) for line in conversation.splitlines()
+                if line.strip() and not line.startswith("#")]
+    weighted = [(s, 1) for s in train] + [(s, 32) for s in examples]
+    # Add vocabulary from training only. Development text never contributes counts.
+    for sentence, weight in weighted:
+        for run in segments(sentence):
+            for word in run:
+                frequencies[word] += weight
+    ranked = sorted(frequencies.items(), key=lambda p: (-p[1], p[0]))[:MAX_WORDS]
+    vocabulary = {w for w, _ in ranked}
+    pairs, triples = defaultdict(Counter), defaultdict(Counter)
+    total, ends = Counter(), Counter()
+    for sentence, weight in weighted:
+        for run in segments(sentence):
+            for i, word in enumerate(run):
+                if word not in vocabulary:
+                    continue
+                total[word] += weight
+                if i == len(run) - 1:
+                    ends[word] += weight
+                if i and run[i - 1] in vocabulary:
+                    pairs[run[i - 1]][word] += weight
+                if i >= 2 and run[i - 2] in vocabulary and run[i - 1] in vocabulary:
+                    triples[(run[i - 2], run[i - 1])][word] += weight
+    words = "".join(f"{w}\t{count}\n" for w, count in ranked)
+
+    def rows(contexts, width):
+        result = []
+        for context, followers in sorted(contexts.items()):
+            count = sum(followers.values())
+            if count < 2:
+                continue
+            prefix = context if isinstance(context, str) else "\t".join(context)
+            kept = sorted(followers.items(), key=lambda p: (-p[1], p[0]))[:width]
+            result.append(f"{prefix}\t{count}" + "".join(f"\t{w}\t{n}" for w, n in kept) + "\n")
+        return "".join(result)
+
+    return {
+        "words.txt": words,
+        "bigrams.txt": rows(pairs, 64),
+        "trigrams.txt": rows(triples, 24),
+        "ends.txt": "".join(f"{w}\t{ends[w]}\t{count}\n" for w, count in sorted(total.items()) if count >= 2),
+    }, train
+
+
+def read_sources(cache, download):
+    result = {}
+    for name, (url, expected) in SOURCES.items():
+        path = cache / name
+        if not path.exists() and download:
+            cache.mkdir(parents=True, exist_ok=True)
+            with urllib.request.urlopen(url, timeout=60) as response:
+                data = response.read()
+            # Immutable Git blob identity verifies both version and complete download.
+            actual = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+            if actual != expected:
+                raise ValueError(f"Source identity mismatch: {name}")
+            path.write_bytes(data)
+        data = path.read_bytes()
+        actual = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+        if actual != expected:
+            raise ValueError(f"Cached source identity mismatch: {name}")
+        result[name] = data.decode("utf-8")
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--download", action="store_true")
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--cache", type=Path, default=ROOT / "build/vietnamese/sources")
+    args = parser.parse_args()
+    source = read_sources(args.cache, args.download)
+    conversation = (ROOT / "tools/data/vi_conversation.txt").read_text(encoding="utf-8")
+    generated, train = build(source["frequency.txt"], source["train.conllu"], conversation)
+    generated["LICENSE-CC-BY-SA-4.0.txt"] = source["LICENSE.txt"]
+    generated["sources.json"] = json.dumps({
+        "license": "CC-BY-SA-4.0",
+        "sources": {name: {"url": url, "git_blob": blob} for name, (url, blob) in SOURCES.items()},
+        "training_sentences": len(train),
+        "conversation_weight": 32,
+        "token_unit": "space-separated syllable; punctuation breaks context",
+        "note": "Development sentences are used only for evaluation. FrequencyWords is pretrained subtitle data.",
+    }, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    out = ROOT / "app/src/main/assets/vi"
+    out.mkdir(parents=True, exist_ok=True)
+    for name, text in generated.items():
+        path = out / name
+        if args.check:
+            if not path.exists() or path.read_bytes() != text.encode("utf-8"):
+                raise ValueError(f"Generated data differs: {path.relative_to(ROOT)}")
+        else:
+            path.write_bytes(text.encode("utf-8"))
+    # Exact duplicate sentences are excluded even if the upstream split contains them.
+    trained = {nfc(s).lower() for s in train}
+    trained.update(nfc(s.strip()).lower() for s in conversation.splitlines() if s.strip() and not s.startswith("#"))
+    heldout = list(dict.fromkeys(s for s in conllu_sentences(source["dev.conllu"])
+                                if nfc(s).lower() not in trained))
+    heldout_path = ROOT / "build/vietnamese/held_out.txt"
+    heldout_path.parent.mkdir(parents=True, exist_ok=True)
+    heldout_path.write_text("\n".join(heldout) + "\n", encoding="utf-8")
+    print(json.dumps({"vocabulary": len(generated["words.txt"].splitlines()),
+                      "bigrams": len(generated["bigrams.txt"].splitlines()),
+                      "trigrams": len(generated["trigrams.txt"].splitlines()),
+                      "held_out_sentences": len(heldout)}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

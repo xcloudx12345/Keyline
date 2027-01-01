@@ -87,7 +87,7 @@ class Engine private constructor(private val app: Context) {
     }
 
     private fun load(language: Language) {
-        val words = LanguageModel(language.layout)
+        val words = LanguageModel(language.layout, vietnamese = language == Language.VIETNAMESE)
         val dir = language.assets
         try {
             app.assets.open("${dir}words.txt").reader().use(words::loadBase)
@@ -104,6 +104,13 @@ class Engine private constructor(private val app: Context) {
                 app.assets.open("${dir}ends.txt").reader().use(words::loadEnds)
             } catch (e: IOException) {
                 Log.w(TAG, "Could not load how words end sentences", e)
+            }
+        }
+        if (language == Language.VIETNAMESE) {
+            try {
+                app.assets.open("${dir}trigrams.txt").reader().use(words::loadTrigrams)
+            } catch (e: IOException) {
+                Log.w(TAG, "Could not load Vietnamese three-syllable context", e)
             }
         }
         val userFile = userFile(language)

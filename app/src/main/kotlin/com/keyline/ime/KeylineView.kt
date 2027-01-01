@@ -849,7 +849,7 @@ internal class KeylineView(context: Context) : View(context) {
     private fun downOnKey(p: Pointer, key: Key) {
         when (key.action) {
             null -> {
-                val offers = key.digit != null || key.text in KeySets.ALTERNATES
+                val offers = key.digit != null || language.alternates(key.text).isNotEmpty()
                 if (offers && key.style != Style.DIGIT && !searching) {
                     onHold(p, CHOICES_MS) { openKeyChoices(p, key) }
                 }
@@ -908,7 +908,7 @@ internal class KeylineView(context: Context) : View(context) {
     /** Holding a key with alternatives: its popup widens into a row of them. */
     private fun openKeyChoices(p: Pointer, key: Key) {
         if (p.canceled || p.swiping) return
-        val alternates = KeySets.ALTERNATES[key.text].orEmpty().map {
+        val alternates = language.alternates(key.text).map {
             if (upper && it.length == 1) it[0].uppercaseChar().toString() else it
         }
         // A top-row letter's digit comes first, over the key, as on Gboard.
