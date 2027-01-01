@@ -55,4 +55,8 @@ class GlideDecoderTest {
         val trace = path("xin").map { GlideDecoder.Point(it.x + 0.1f, it.y) }
         assertEquals("xin", decoder.decode(trace, shifted, null).first().word)
     }
+    @Test fun mixedLanguageKeepsAnEnglishLiteralWhenVietnameseDictionaryMissesIt() {
+        val choices = decoder.decode(path("flutter"), centers, "xin chào")
+        assertEquals("flutter", choices.first().word)
+    }
 }
