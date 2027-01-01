@@ -17,7 +17,7 @@ ngôn ngữ tiếng Việt, tên mục là **Gõ văn bản → Ngôn ngữ → 
 
 Ngoài prediction, bàn phím đầy đủ có hai kiểu gõ tùy chọn trong **Typing → Kiểu gõ tiếng Việt**. **Telex** dùng `s/f/r/x/j` cho sắc, huyền, hỏi, ngã, nặng, `aa/ee/oo` cho â/ê/ô, `aw/ow/uw` cho ă/ơ/ư và `dd` cho đ. **VNI** dùng `1–5` cho thanh điệu, `6` cho â/ê/ô, `7` cho ơ/ư, `8` cho ă và `9` cho đ. Phím `z` trong Telex và `0` trong VNI bỏ dấu hoặc hình dạng vừa nhập. Ví dụ `tieengs`, `Vieetj`, `d9ang` lần lượt thành `tiếng`, `Việt`, `đang`. Chữ số không đứng sau dấu hoặc hình dạng vẫn giữ nguyên.
 
-Bật **Gõ bằng nét vuốt** trong mục **Keyboard** để thử vuốt qua các chữ trên bàn phím đầy đủ. Nhấc tay sau một từ sẽ chọn ứng viên tốt nhất và tự thêm dấu cách. Tính năng chỉ nhận một từ mỗi lần, không chạy trong trường mật khẩu, địa chỉ hoặc chế độ ẩn danh. Đây là tính năng thử nghiệm, chưa có số đo trên thiết bị thật.
+Bật **Gõ bằng nét vuốt** trong mục **Keyboard** để thử vuốt qua các chữ trên bàn phím đầy đủ. Nhấc tay sau một từ sẽ chọn ứng viên tốt nhất và tự thêm dấu cách. Tính năng chỉ nhận một từ mỗi lần, không chạy trong trường mật khẩu, địa chỉ hoặc chế độ ẩn danh. Đây là tính năng thử nghiệm, chưa có số đo trên thiết bị thật. Nếu đang chọn Tiếng Việt, từ tiếng Anh không có trong từ điển tiếng Việt vẫn được giữ theo đường vuốt làm ứng viên nguyên văn. Vì vậy có thể gõ xen kẽ một từ Việt và một từ Anh, mỗi lần vuốt một từ.
 
 Đơn vị mô hình là âm tiết cách nhau bằng khoảng trắng, không phải từ đã phân đoạn ngôn ngữ học. Tên riêng, tiếng lóng và văn bản trộn ngôn ngữ có thể cần chọn lại.
 
