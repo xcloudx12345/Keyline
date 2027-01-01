@@ -1,0 +1,25 @@
+{
+  "conversation_weight": 32,
+  "license": "CC-BY-SA-4.0",
+  "note": "Development sentences are used only for evaluation. FrequencyWords is pretrained subtitle data.",
+  "sources": {
+    "LICENSE.txt": {
+      "git_blob": "410c7bb01820c06bc0d42b04c01687491ce2dc5c",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Vietnamese-VTB/c1a8853e9ba599e0c0825f5960a1d7cdd2712ea3/LICENSE.txt"
+    },
+    "dev.conllu": {
+      "git_blob": "aa3e2b59e85c8c54c28ea9f8da814f1368b63f80",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Vietnamese-VTB/c1a8853e9ba599e0c0825f5960a1d7cdd2712ea3/vi_vtb-ud-dev.conllu"
+    },
+    "frequency.txt": {
+      "git_blob": "4d40d928ece7d813bb4328968ed8c32ccc4f08d9",
+      "url": "https://raw.githubusercontent.com/hermitdave/FrequencyWords/f8a65e6ddc17e0baa2e366a909986798d8dbe55b/content/2018/vi/vi_50k.txt"
+    },
+    "train.conllu": {
+      "git_blob": "b9770becafcda80e7dd432151c19e65ed4fff852",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Vietnamese-VTB/c1a8853e9ba599e0c0825f5960a1d7cdd2712ea3/vi_vtb-ud-train.conllu"
+    }
+  },
+  "token_unit": "space-separated syllable; punctuation breaks context",
+  "training_sentences": 1388
+}
