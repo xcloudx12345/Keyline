@@ -35,7 +35,7 @@ internal class KeyLayout(private val sizes: Sizes) {
     fun addStripRow(w: Int, y: Float) = addBottomRow(
         w, y, flat = false, textStyle = Style.PLAIN,
         cells = listOf(
-            Cell(1.3f, Action.MODE), Cell(1.1f, Action.SHIFT), Cell(0.9f, text = ","),
+            Cell(1.3f, Action.MODE), Cell(1f, Action.SETTINGS), Cell(1.1f, Action.SHIFT), Cell(0.9f, text = ","),
             Cell(4.2f, Action.SPACE), Cell(0.9f, text = "."), Cell(1.3f, Action.DELETE),
             Cell(1.3f, Action.ENTER),
         ),
@@ -56,6 +56,8 @@ internal class KeyLayout(private val sizes: Sizes) {
             add(Action.ENTER, null, right, 0f, right + key, sizes.bar, flat = false)
         }
         add(Action.DELETE, null, w - key, 0f, w.toFloat(), sizes.bar, flat = false)
+        right -= key
+        add(Action.SETTINGS, null, right, 0f, right + key, sizes.bar, flat = false)
         return right
     }
 
@@ -155,6 +157,7 @@ internal class KeyLayout(private val sizes: Sizes) {
             Cell(1.5f, Action.MODE),
             alt?.let { Cell(text = it) },
             Cell(1f, Action.EMOJI),
+            Cell(1f, Action.SETTINGS),
             // With no comma, space takes its room, and the row balances (?123 ☺ | . ⏎).
             Cell(if (alt == null) 5f else 4f, Action.SPACE),
             Cell(text = end),

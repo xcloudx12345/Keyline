@@ -3,6 +3,9 @@ package com.keyline.ime
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Path
+import android.graphics.Paint
+import com.keyline.engine.GlideDecoder
 import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
@@ -110,6 +113,10 @@ internal class KeylineView(context: Context) : View(context) {
 
         /** Text from the clipboard, to paste. */
         fun onPaste(text: String)
+
+        fun onSettings()
+
+        fun onGlide(points: List<GlideDecoder.Point>, centers: Map<Char, GlideDecoder.Point>)
     }
 
     // ---- its parts
@@ -140,6 +147,9 @@ internal class KeylineView(context: Context) : View(context) {
     // ---- what the service sets
 
     var listener: Listener? = null
+
+    var glideEnabled = false
+    private val glideTrail = Path()
 
     /** Called when [freeBar] or [barColor] may have changed. */
     var onBarChange: () -> Unit = {}
@@ -673,8 +683,25 @@ internal class KeylineView(context: Context) : View(context) {
         if (!strip.area.isEmpty) drawStrip(c)
         if (searching || panel == Panel.NONE && (symbols || base == Base.FULL)) drawBands(c)
         drawKeys(c)
+        drawGlide(c)
         popups.draw(c, upper)
         magnifier?.draw(c, upper) ?: drawGuide(c)
+    }
+
+    private fun drawGlide(c: Canvas) {
+        val p = pointers.values.firstOrNull { it.gliding && !it.canceled } ?: return
+        if (p.glidePoints.size < 2) return
+        glideTrail.reset()
+        glideTrail.moveTo(p.glidePoints[0].x, p.glidePoints[0].y)
+        for (point in p.glidePoints.drop(1)) glideTrail.lineTo(point.x, point.y)
+        val oldStyle = paint.style
+        val oldWidth = paint.strokeWidth
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = pen.dp(3)
+        paint.color = colors.accent
+        c.drawPath(glideTrail, paint)
+        paint.style = oldStyle
+        paint.strokeWidth = oldWidth
     }
 
     private fun drawPanel(c: Canvas) {
@@ -775,6 +802,9 @@ internal class KeylineView(context: Context) : View(context) {
                 dragSpeed.add(e)
                 for (i in 0 until e.pointerCount) {
                     val p = pointers[e.getPointerId(i)] ?: continue
+                    if (p.glideEligible) for (h in 0 until e.historySize) {
+                        recordGlide(p, e.getHistoricalX(i, h), e.getHistoricalY(i, h))
+                    }
                     p.x = e.getX(i)
                     p.y = e.getY(i)
                     move(p)
@@ -814,6 +844,14 @@ internal class KeylineView(context: Context) : View(context) {
         val region = regionAt(x, y)
         val key = if (region == Region.KEY) layout.at(x, y) else null
         val p = Pointer(region, key, x, y, SystemClock.uptimeMillis())
+        for (other in pointers.values) {
+            if (other.gliding) other.canceled = true
+            other.glideEligible = false
+            other.glidePoints.clear()
+        }
+        p.glideEligible = pointers.isEmpty() && glideEnabled && base == Base.FULL &&
+            panel == Panel.NONE && !symbols && key?.isLetter == true
+        if (p.glideEligible) p.glidePoints += GlideDecoder.Point(x, y)
         pointers[id] = p
         if (key?.style == Style.BARE) popups.showPreview(p, key)
         if (listener == null) return
@@ -989,6 +1027,10 @@ internal class KeylineView(context: Context) : View(context) {
      * symbols to the keyboard they opened over, from the full keyboard to the strip.
      */
     private fun moveOnKey(p: Pointer) {
+        if (p.glideEligible) {
+            moveGlide(p)
+            return
+        }
         if (p.dy > sizes.swipe * 1.5f && p.dy > abs(p.dx) * 1.5f && (searching || symbols || base == Base.FULL)) {
             click()
             when {
@@ -1006,6 +1048,50 @@ internal class KeylineView(context: Context) : View(context) {
         if (!p.swiping) return
         invalidate() // drops the key's pressed look; the swipe guide and the keys' lean follow the finger
         maybeDeleteWords(p)
+    }
+
+    private fun recordGlide(p: Pointer, x: Float, y: Float) {
+        val point = GlideDecoder.Point(x, y)
+        val last = p.glidePoints.lastOrNull()
+        if (last != null && hypot(x - last.x, y - last.y) < pen.dp(1)) return
+        if (p.glidePoints.size >= GlideDecoder.MAX_POINTS) {
+            // Coarsen the whole trace instead of losing its start or overflowing memory.
+            val reduced = p.glidePoints.filterIndexed { i, _ -> i % 2 == 0 }
+            p.glidePoints.clear()
+            p.glidePoints.addAll(reduced)
+        }
+        p.glidePoints += point
+    }
+
+    private fun moveGlide(p: Pointer) {
+        val letterKeys = layout.keys.filter { it.isLetter }
+        if (letterKeys.isEmpty()) return
+        val top = letterKeys.minOf { it.rect.top } - sizes.row * 0.55f
+        val bottom = letterKeys.maxOf { it.rect.bottom } + sizes.row * 0.55f
+        if (p.y !in top..bottom || p.x !in -pen.dp(12)..(width + pen.dp(12))) {
+            p.canceled = true
+            cancelTimers(p)
+            p.glidePoints.clear()
+            popups.hidePreview()
+            return
+        }
+        recordGlide(p, p.x, p.y)
+        if (!p.gliding && hypot(p.dx, p.dy) >= width / 10f * 0.6f) {
+            p.gliding = true
+            cancelTimers(p)
+            popups.hidePreview()
+        }
+        invalidate()
+    }
+
+    private fun finishGlide(p: Pointer, listener: Listener) {
+        val letterKeys = layout.keys.filter { it.isLetter }
+        val keyWidth = width / 10f
+        val top = letterKeys.minOf { it.rect.centerY() }
+        fun point(x: Float, y: Float) = GlideDecoder.Point(x / keyWidth, (y - top) / sizes.row)
+        val centers = letterKeys.associate { it.text!![0] to point(it.rect.centerX(), it.rect.centerY()) }
+        listener.onGlide(p.glidePoints.map { point(it.x, it.y) }, centers)
+        p.glidePoints.clear()
     }
 
     /** A finger on the strip that would type a letter (or number) if let go now. */
@@ -1133,7 +1219,10 @@ internal class KeylineView(context: Context) : View(context) {
     }
 
     private fun upOnKey(p: Pointer, listener: Listener) {
+        if (p.glideEligible && (p.gliding || hypot(p.dx, p.dy) >= width / 10f * 0.6f)) moveGlide(p)
+        if (p.canceled) return
         when {
+            p.gliding -> finishGlide(p, listener)
             p.cursoring -> listener.onCursorDone()
             !p.swiping -> p.key?.let(::press)
             p.deletingWords && swipedLeft(p) -> {} // deleted while the finger moved
@@ -1183,6 +1272,7 @@ internal class KeylineView(context: Context) : View(context) {
             }
             Action.LETTERS -> animateChange { setSymbols(false) }
             Action.EMOJI -> animateChange { setEmoji(true) }
+            Action.SETTINGS -> listener?.onSettings()
             Action.SHIFT -> listener?.onShift()
             Action.SPACE -> space()
             Action.ENTER -> enter()

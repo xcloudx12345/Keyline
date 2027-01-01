@@ -9,6 +9,7 @@ internal enum class Base { STRIP, FULL, NUMBER }
 internal enum class Action {
     /** Opens or closes symbols. */
     MODE,
+    SETTINGS,
 
     /** Swaps between the two pages of symbols. */
     PAGE,
@@ -79,6 +80,10 @@ internal class Pointer(
     val downY: Float,
     val downAt: Long,
 ) {
+    val glidePoints = ArrayList<com.keyline.engine.GlideDecoder.Point>()
+    var gliding = false
+    var glideEligible = false
+
     var x = downX
     var y = downY
 

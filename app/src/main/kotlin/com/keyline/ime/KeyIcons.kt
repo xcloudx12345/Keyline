@@ -28,6 +28,18 @@ internal class KeyIcons(private val pen: Pen) {
         for (i in 2 until points.size step 2) lineTo(points[i], points[i + 1])
     }
 
+    /** Settings: a gear with a clear center, independent of font coverage. */
+    fun settings(c: Canvas, x: Float, y: Float) {
+        c.drawCircle(x, y, dp(6f), stroke)
+        c.drawCircle(x, y, dp(2.3f), stroke)
+        for (i in 0 until 8) {
+            val angle = i * Math.PI / 4
+            val dx = kotlin.math.cos(angle).toFloat()
+            val dy = kotlin.math.sin(angle).toFloat()
+            c.drawLine(x + dx * dp(6f), y + dy * dp(6f), x + dx * dp(9f), y + dy * dp(9f), stroke)
+        }
+    }
+
     /** Shift: an outlined arrow, filled when on, with a bar under it when locked. */
     fun shift(c: Canvas, x: Float, y: Float, on: Boolean, locked: Boolean) {
         val s = dp(7f)

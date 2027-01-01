@@ -133,4 +133,10 @@
     <string name="subtype_en_us">Tiếng Anh (Hoa Kỳ)</string>
     <string name="setup_credits">Phông Host Grotesk (SIL OFL 1.1) · Từ từ OpenSubtitles qua FrequencyWords và wordfreq (CC BY-SA 4.0) · Cặp từ và chữ hoa từ Tatoeba (CC BY 2.0 FR) · Ngữ cảnh tiếng Việt từ UD Vietnamese VTB (CC BY-SA 4.0) · Biểu tượng từ Unicode và CLDR (Unicode License) · AndroidX Autofill (Apache 2.0)</string>
     <string name="setup_gestures">Trên thanh chữ:\n• Chạm gần vị trí mỗi chữ cái để nhập.\n• Phím cách nhận từ trong khung. Chạm gợi ý khác để chọn.\n• Xóa ngay sau một từ để chọn lại cách đọc.\n• Nhấn giữ rồi trượt để chọn chính xác một chữ. Trượt lên khi giữ để chọn số và dấu câu; ★ mở biểu tượng.\n• Vuốt trái để xóa từ, giữ để xóa tiếp. Chạm ↶ để khôi phục. Vuốt phải để thêm dấu cách, lên để mở bàn phím đầy đủ, xuống để mở số. Nếu đã bật, vuốt chéo lên phải để xuống dòng. Các cử chỉ cũng dùng được trên bàn phím đầy đủ, ký hiệu và số.\n• Chọn văn bản rồi chạm phím chữ hoa để chuyển giữa chữ thường, Viết Hoa và CHỮ HOA.\n• Hai dấu cách kết thúc câu. Chạm ? hoặc ! trên thanh để thay dấu chấm.\n• Sau một từ, thanh gợi ý hiện từ có thể đi tiếp; chạm để nhập.\n• Nhấn giữ gợi ý để quên từ.\n• Trên bàn phím đầy đủ, giữ chữ để chọn dấu hoặc số trên hàng trên cùng. Giữ hình người hoặc bàn tay để chọn màu da.\n• Giữ phím cách rồi trượt để di chuyển con trỏ. Giữ phím biểu tượng để đổi bàn phím; trên thanh chữ, giữ phím cách.\n• Văn bản vừa sao chép hiện trên thanh trong một phút; chạm để dán. Các mục cũ hơn ở bảng nhớ tạm phía trên bàn phím ký hiệu.</string>
+    <string name="vietnamese_input">Kiểu gõ tiếng Việt</string>
+    <string name="input_predict">Dự đoán từ không dấu</string>
+    <string name="input_telex">Telex</string>
+    <string name="input_vni">VNI</string>
+    <string name="glide_typing">Gõ bằng nét vuốt (thử nghiệm)</string>
+    <string name="glide_typing_sub">Vuốt qua các chữ trên bàn phím đầy đủ rồi nhấc tay để nhập từ và dấu cách</string>
 </resources>

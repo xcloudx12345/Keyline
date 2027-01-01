@@ -25,6 +25,9 @@ internal class TypingActivity : Screen() {
                     Engine.get(context).use(it) // now, so the numbers below are this language's
                     whenLoaded(::showStats)
                 })
+                addView(choice(R.string.vietnamese_input, com.keyline.engine.VietnameseMode.entries, INPUT_NAMES, Prefs::vietnameseInput) {
+                    Prefs.setVietnameseInput(context, it)
+                })
                 addView(toggle(R.string.setup_autocorrect, R.string.setup_autocorrect_sub, Prefs::autocorrect, Prefs::setAutocorrect))
                 addView(link(R.string.shortcuts, R.string.setup_shortcuts_sub) { open(ShortcutsActivity::class.java) })
                 addView(link(R.string.words, R.string.setup_words_sub) { open(WordsActivity::class.java) })
@@ -83,6 +86,11 @@ internal class TypingActivity : Screen() {
     }
 
     companion object {
+        private val INPUT_NAMES = mapOf(
+            com.keyline.engine.VietnameseMode.PREDICT to R.string.input_predict,
+            com.keyline.engine.VietnameseMode.TELEX to R.string.input_telex,
+            com.keyline.engine.VietnameseMode.VNI to R.string.input_vni,
+        )
         private val LANGUAGE_NAMES = mapOf(
             Language.ENGLISH to R.string.language_english,
             Language.SPANISH to R.string.language_spanish,

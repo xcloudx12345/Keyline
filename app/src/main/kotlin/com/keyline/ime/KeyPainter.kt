@@ -97,6 +97,7 @@ internal class KeyPainter(private val look: Look, private val lean: Lean) {
             )
             Action.DELETE -> if (k.flat) drawFlatBackspace(c, x, y) else icons.backspace(c, x, y)
             Action.SPACE -> if (k.flat) drawFlatSpace(c, k, x, y, state)
+            Action.SETTINGS -> icons.settings(c, x, y)
             Action.SEARCH -> icons.search(c, x, y)
             Action.ENTER -> icons.enter(c, x, y, state.enterLabel)
             else -> {}

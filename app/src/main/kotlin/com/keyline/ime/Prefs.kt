@@ -17,15 +17,17 @@ internal object Prefs {
     const val ACCENT = "accent"
     const val HEIGHT = "height"
     const val LANGUAGE = "language"
+    const val GLIDE = "glide"
+    const val VIETNAMESE_INPUT = "vietnamese_input"
     private const val VIBRATION = "vibration"
     private const val SKIN_TONE = "skin_tone"
     const val RECENT_EMOJI = "recent_emoji"
 
     /** The settings that are on or off. */
-    private val SWITCHES = listOf(COMPACT, ENTER_GESTURE, SWIPE_GUIDE, NUMBER_ROW, AUTOCORRECT, HIDE_COMMA, CLEAN_LINKS)
+    private val SWITCHES = listOf(COMPACT, ENTER_GESTURE, SWIPE_GUIDE, NUMBER_ROW, AUTOCORRECT, HIDE_COMMA, CLEAN_LINKS, GLIDE)
 
     /** The ones that are one of several. */
-    private val CHOICES = listOf(THEME, ACCENT, HEIGHT, VIBRATION, LANGUAGE)
+    private val CHOICES = listOf(THEME, ACCENT, HEIGHT, VIBRATION, LANGUAGE, VIETNAMESE_INPUT)
 
     fun prefs(c: Context): SharedPreferences = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -78,6 +80,13 @@ internal object Prefs {
     fun height(c: Context): KeyHeight = choice(c, HEIGHT, KeyHeight.NORMAL)
 
     fun setHeight(c: Context, height: KeyHeight) = choose(c, HEIGHT, height)
+
+    fun glide(c: Context): Boolean = prefs(c).getBoolean(GLIDE, false)
+    fun setGlide(c: Context, on: Boolean) = set(c, GLIDE, on)
+
+    fun vietnameseInput(c: Context): com.keyline.engine.VietnameseMode =
+        choice(c, VIETNAMESE_INPUT, com.keyline.engine.VietnameseMode.PREDICT)
+    fun setVietnameseInput(c: Context, mode: com.keyline.engine.VietnameseMode) = choose(c, VIETNAMESE_INPUT, mode)
 
     fun language(c: Context): Language = choice(c, LANGUAGE, Language.ENGLISH)
 

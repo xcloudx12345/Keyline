@@ -21,6 +21,10 @@ internal class TypedWord(
     /** Its case: fixed at its first tap, or on the full keyboard by its [capitals]. */
     var shift: Shift = Shift.OFF,
 ) {
+    /** Physical Telex/VNI keys, retained for exact replay when undoing modifiers. */
+    var vietnameseRaw: String? = null
+    var vietnameseMode = com.keyline.engine.VietnameseMode.PREDICT
+
     val taps = ArrayList<Decoder.Tap>()
 
     /** Which of the [taps] were typed as capitals: each letter's own on the full keyboard, else only the first's. */

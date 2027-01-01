@@ -1,6 +1,7 @@
 package com.keyline.ime
 
 import android.annotation.TargetApi
+import android.content.Intent
 import android.content.ClipboardManager
 import android.content.SharedPreferences
 import android.inputmethodservice.InputMethodService
@@ -22,6 +23,9 @@ import android.view.inputmethod.InputMethodManager
 import com.keyline.R
 import com.keyline.engine.Decoder
 import com.keyline.engine.LanguageModel
+import com.keyline.engine.VietnameseInput
+import com.keyline.engine.VietnameseMode
+import com.keyline.engine.GlideDecoder
 import com.keyline.ime.Suggestion.Kind
 import kotlin.concurrent.thread
 
@@ -90,6 +94,9 @@ class KeylineService :
     )
 
     private var lastCommit: Commit? = null
+    private var glideChoices: Pair<Commit, List<String>>? = null
+    private var glideModel: LanguageModel? = null
+    private var glideDecoder: GlideDecoder? = null
 
     /** The word before the one being typed, if its accents may still be put right when this one is done. */
     private var accentsOpen: Commit? = null
@@ -185,7 +192,15 @@ class KeylineService :
             Prefs.COMPACT -> view.compact = Prefs.compact(this)
             Prefs.ENTER_GESTURE -> view.enterGesture = Prefs.enterGesture(this)
             Prefs.SWIPE_GUIDE -> view.swipeGuide = Prefs.swipeGuide(this)
-            Prefs.NUMBER_ROW -> view.numberRow = Prefs.numberRow(this)
+            Prefs.NUMBER_ROW -> view.numberRow = wantsNumberRow()
+            Prefs.GLIDE -> view.glideEnabled = Prefs.glide(this) && field.suitsAutocorrect
+            Prefs.VIETNAMESE_INPUT -> {
+                view.numberRow = wantsNumberRow()
+                if (!typing.isEmpty) currentInputConnection?.finishComposingText()
+                resetWord()
+                forgetLastEdit()
+                refresh()
+            }
             Prefs.CLEAN_LINKS -> {
                 view.cleanLinks = Prefs.cleanLinks(this)
                 if (isInputViewShown) refresh()
@@ -200,11 +215,15 @@ class KeylineService :
             Prefs.HEIGHT -> remakeView()
             Prefs.LANGUAGE -> {
                 view.language = Prefs.language(this)
+                view.numberRow = wantsNumberRow()
                 // After the engine has heard of it too, and loaded the language's words.
                 handler.post { engine.whenReady { if (isInputViewShown) refresh() } }
             }
         }
     }
+
+    private fun wantsNumberRow(): Boolean = Prefs.numberRow(this) ||
+        Prefs.language(this) == Language.VIETNAMESE && Prefs.vietnameseInput(this) == VietnameseMode.VNI
 
     override fun onCreateInputView(): View {
         val v = KeylineView(this)
@@ -213,7 +232,8 @@ class KeylineService :
         v.compact = Prefs.compact(this)
         v.enterGesture = Prefs.enterGesture(this)
         v.swipeGuide = Prefs.swipeGuide(this)
-        v.numberRow = Prefs.numberRow(this)
+        v.numberRow = wantsNumberRow()
+        v.glideEnabled = Prefs.glide(this) && field.suitsAutocorrect
         v.hideComma = Prefs.hideComma(this)
         v.cleanLinks = Prefs.cleanLinks(this)
         v.language = Prefs.language(this)
@@ -321,6 +341,7 @@ class KeylineService :
             it.setFieldKeys(field.altKey, field.numberKey)
             it.enterLabel = field.enterLabel
             it.incognito = field.incognito
+            it.glideEnabled = Prefs.glide(this) && field.suitsAutocorrect
         }
         shift = Shift.OFF
         autoCapitalize()
@@ -612,9 +633,97 @@ class KeylineService :
      */
     override fun onKeyLetter(letter: Char) {
         noteOwnEdit()
+        if (composeVietnamese(letter)) return
         // An accented letter is typed as if picked by holding its plain key.
         val tap = Decoder.Tap.key(letter, layout) ?: return
         typeOnKeys(tap, letter)
+    }
+
+    /** Explicit modes consume raw physical keys before the prediction path sees them. */
+    private fun composeVietnamese(key: Char): Boolean {
+        val mode = Prefs.vietnameseInput(this)
+        if (engine.language != Language.VIETNAMESE || mode == VietnameseMode.PREDICT ||
+            field.exact || view?.isFull != true || typing.resumed != null ||
+            !key.isLetter() && !(mode == VietnameseMode.VNI && key in '0'..'9')) return false
+        if (typing.isEmpty && (!key.isLetter() || wordCharBeforeCursor())) return false
+        if (!typing.isEmpty && (!typing.isOnKeys || typing.apostrophes.isNotEmpty())) return false
+        val raw = typing.vietnameseRaw ?: typing.taps.joinToString("") { t ->
+            (t.accent ?: layout.char(t.exact)).toString()
+        }
+        if (raw.length >= 64) return false
+        if (typing.isEmpty) {
+            typing = TypedWord(previousWord(), shift).apply {
+                shiftBefore = ShiftState(this@KeylineService.shift, shiftByUser)
+            }
+        }
+        val next = raw + if (shift != Shift.OFF) key.uppercaseChar() else key
+        typing.vietnameseRaw = next
+        typing.vietnameseMode = mode
+        updateVietnameseTaps()
+        if (shift == Shift.ONCE) setShift(Shift.OFF)
+        forgetLastEdit()
+        refresh()
+        return true
+    }
+
+    private fun updateVietnameseTaps() {
+        val composed = VietnameseInput.compose(typing.vietnameseRaw.orEmpty(), typing.vietnameseMode)
+        typing.taps.clear()
+        typing.capitals.clear()
+        for (c in composed) {
+            // Unused VNI digits remain literal text; placeholder taps only keep composing state nonempty.
+            typing.taps += Decoder.Tap.key(c, layout) ?: Decoder.Tap.key('x', layout)!!
+            typing.capitals += c.isUpperCase()
+        }
+        typing.shift = caseOf(typing.capitals, shift == Shift.LOCK)
+    }
+
+    override fun onSettings() {
+        if (!typing.isEmpty) currentInputConnection?.finishComposingText()
+        resetWord()
+        forgetLastEdit()
+        startActivity(Intent(this, SetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    override fun onGlide(points: List<GlideDecoder.Point>, centers: Map<Char, GlideDecoder.Point>) {
+        if (!Prefs.glide(this) || !field.suitsAutocorrect) return
+        val model = engine.decoder?.languageModel ?: return
+        if (glideModel !== model) {
+            glideModel = model
+            glideDecoder = GlideDecoder(model)
+        }
+        noteOwnEdit()
+        finishWord()
+        val prev = previousWord()
+        val choices = glideDecoder!!.decode(points, centers, prev).map { it.word }
+        val word = choices.firstOrNull() ?: return
+        typing = TypedWord(prev, shift).apply {
+            // Store exact letters so backspace can reopen this word without treating the path as taps.
+            for (c in word) {
+                taps += Decoder.Tap.key(c, layout)!!
+                capitals += false
+            }
+        }
+        commitWord(word, addSpace = true, picked = true)
+        lastCommit?.let { glideChoices = it to choices }
+        refresh()
+    }
+
+    private fun pickGlide(word: String): Boolean {
+        val (commit, choices) = glideChoices ?: return false
+        if (lastCommit !== commit || word !in choices) return false
+        val ic = currentInputConnection ?: return false
+        if (ic.getTextBeforeCursor(commit.text.length, 0)?.toString() != commit.text) return false
+        if (commit.learned) {
+            engine.decoder?.languageModel?.let { unlearnWords(it, commit.word, commit.typing.prev) }
+            engine.noteChange()
+        }
+        ic.deleteSurroundingText(commit.text.length, 0)
+        typing = commit.typing
+        commitWord(word, addSpace = true, picked = true)
+        lastCommit?.let { glideChoices = it to choices }
+        refresh()
+        return true
     }
 
     private fun typeOnKeys(tap: Decoder.Tap, letter: Char) {
@@ -697,6 +806,7 @@ class KeylineService :
     override fun onText(text: String) {
         noteOwnEdit()
         val ic = currentInputConnection ?: return
+        if (text.singleOrNull()?.let(::composeVietnamese) == true) return
         if (text == "'" && addApostrophe()) return
         // An accented letter, from holding a key: in the word like any other.
         val accented = text.singleOrNull()?.takeIf { view?.isFull == true }?.let { Decoder.Tap.key(it, layout) }
@@ -764,6 +874,17 @@ class KeylineService :
         noteOwnEdit()
         val ic = currentInputConnection ?: return
         if (!typing.isEmpty) {
+            typing.vietnameseRaw?.let { raw ->
+                typing.vietnameseRaw = raw.dropLast(1)
+                if (raw.length == 1) {
+                    ic.commitText("", 1)
+                    restoreShiftBeforeWord()
+                } else {
+                    updateVietnameseTaps()
+                }
+                refresh()
+                return
+            }
             if (typing.manual.isNotEmpty()) {
                 typing.manual = typing.manual.dropLast(1)
                 if (typing.manual.isEmpty()) typing.manualBase = null
@@ -812,6 +933,8 @@ class KeylineService :
         }
         commit.replaced?.let { ic.commitText(it, 1) }
         typing = TypedWord(commit.typing.prev, commit.typing.shift).apply {
+            vietnameseRaw = commit.typing.vietnameseRaw
+            vietnameseMode = commit.typing.vietnameseMode
             taps += commit.typing.taps
             capitals += commit.typing.capitals
             apostrophes += commit.typing.apostrophes
@@ -984,7 +1107,7 @@ class KeylineService :
         }
         val picked = bar.items.getOrNull(slot) ?: return
         when (picked.kind) {
-            Kind.WORD -> commitWord(picked.text, addSpace = !field.exact, picked = true) // no space after part of an address
+            Kind.WORD -> if (!pickGlide(picked.text)) commitWord(picked.text, addSpace = !field.exact, picked = true) // no space after part of an address
             Kind.EMOJI -> {
                 // The word as it stands, a space, then the emoji: "pizza 🍕".
                 finishWord()
@@ -1065,6 +1188,11 @@ class KeylineService :
 
     /** What to offer with no word being typed. */
     private fun between(): Suggestions {
+        glideChoices?.let { (commit, choices) ->
+            if (lastCommit === commit && currentInputConnection?.getTextBeforeCursor(commit.text.length, 0)?.toString() == commit.text) {
+                return Suggestions(choices.map { Suggestion(it, Kind.WORD) }, room = 3)
+            }
+        }
         // Words just deleted: to put back, then the likely next words.
         deleted?.let { undo ->
             val next = nextWords().filter { !it.text.equals(undo.text.trim(), ignoreCase = true) }
@@ -1204,7 +1332,7 @@ class KeylineService :
         if (!typing.rebuilt && typing.manual.isEmpty() && !field.incognito) {
             tapHistory[word.lowercase()] = typing.taps.toList()
         }
-        val fixable = !picked && typing.resumed == null && ' ' !in word && typing.taps.none { it.accent != null }
+        val fixable = !picked && typing.vietnameseRaw == null && typing.resumed == null && ' ' !in word && typing.taps.none { it.accent != null }
         lastCommit = if (addSpace) {
             Commit(text, word, typing, learned, corrected = bar.typed != null && word != bar.typed, fixable = fixable)
         } else {
@@ -1309,6 +1437,7 @@ class KeylineService :
 
     /** Something else has happened since the last word or sentence end: nothing to reopen or swap. */
     private fun forgetLastEdit() {
+        glideChoices = null
         lastCommit = null
         periodJustAdded = false
     }

@@ -22,6 +22,7 @@ internal class KeyboardActivity : Screen() {
             }, inset())
             addView(header(R.string.keyboard_full))
             addView(group().apply {
+                addView(toggle(R.string.glide_typing, R.string.glide_typing_sub, Prefs::glide, Prefs::setGlide))
                 addView(toggle(R.string.setup_number_row, R.string.setup_number_row_sub, Prefs::numberRow, Prefs::setNumberRow))
                 addView(toggle(R.string.setup_hide_comma, R.string.setup_hide_comma_sub, Prefs::hideComma, Prefs::setHideComma))
             }, inset())

@@ -143,4 +143,10 @@
     <string name="about_version">Version %1$s</string>
     <string name="about_private">Keyline has no internet permission: what it learns stays on this phone unless you export it.</string>
     <string name="about_credits">Credits</string>
+    <string name="vietnamese_input">Vietnamese input method</string>
+    <string name="input_predict">Unaccented prediction</string>
+    <string name="input_telex">Telex</string>
+    <string name="input_vni">VNI</string>
+    <string name="glide_typing">Glide typing (experimental)</string>
+    <string name="glide_typing_sub">Slide across letters on the full keyboard, then lift for one word and a space</string>
 </resources>

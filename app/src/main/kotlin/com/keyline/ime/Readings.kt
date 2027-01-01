@@ -28,6 +28,12 @@ internal fun readings(
     val capitals = word.capitals
     val apostrophes = word.apostrophes
     val result = decoder.decode(word.taps, word.prev, 6, 4)
+    if (word.vietnameseRaw != null) {
+        val composed = com.keyline.engine.VietnameseInput.compose(word.vietnameseRaw!!, word.vietnameseMode)
+        val alternatives = (listOf(composed) + result.words.map { it.word } + result.completions.map { it.word })
+            .distinctBy { it.lowercase() }.take(MAX_READINGS)
+        return Suggestions(alternatives.map { Suggestion(it, Kind.WORD) }, boxed = 0)
+    }
     // Autocorrect: the full keyboard's letters, not a word, likely meant as one, or
     // a word with capitals of its own ("github", "london").
     // Not if it has capitals inside: those were put there on purpose.
