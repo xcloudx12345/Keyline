@@ -183,4 +183,22 @@
     <string name="clipboard_clear_unpinned_confirm">Remove recent copies and keep pinned items?</string>
     <string name="clipboard_clear_all_confirm">Remove all saved copies, including pinned items?</string>
     <string name="clipboard_delete">Delete</string>
+    <string name="keyboard_voice">Voice typing</string>
+    <string name="voice_preview">Speech preview — edit before inserting</string>
+    <string name="voice_provider_note">Uses your Android speech service. That service may process audio online. Nothing is inserted until you choose Insert.</string>
+    <string name="voice_discard_session">Undo speech</string>
+    <string name="voice_insert">Insert</string>
+    <string name="voice_editor_changed">The input field changed. Reopen voice typing in the intended field.</string>
+    <string name="voice_listening">Listening…</string>
+    <string name="voice_processing">Finishing recognition…</string>
+    <string name="voice_permission">Microphone permission is needed. Grant it, then reopen voice typing.</string>
+    <string name="voice_unavailable">No speech recognition service is available on this device.</string>
+    <string name="voice_network">The speech service could not connect. Your draft is kept.</string>
+    <string name="voice_no_match">No speech recognized. Try again; your draft is kept.</string>
+    <string name="voice_busy">Speech service is busy. Try again.</string>
+    <string name="voice_error">Recognition stopped. Check the speech service and try again.</string>
+    <string name="voice_ready">Ready. Say punctuation or “delete last word”.</string>
+    <string name="voice_stop">Stop</string>
+    <string name="voice_start">Listen</string>
+    <string name="voice_grant_permission">Allow microphone</string>
 </resources>

@@ -36,7 +36,7 @@ kiểm tra chữ ký vào sản phẩm. Ngôn ngữ phản hồi và trải nghi
 | OCR/camera | Mới, cần engine OCR | Scan từ ảnh/camera ra văn bản tiếng Việt; kết quả xem trước |
 | Emoji | Đã thêm Frequent, lưu số lượt và đổi thứ tự; giữ recent/skin tone/search; sizing còn mở | Thứ tự đúng sau đổi chế độ; không lấn ứng viên giữa; fallback offline |
 | GIF/sticker/quick insert | Cần provider và UI | Tìm/chèn đúng kiểu nội dung được editor hỗ trợ; fallback rõ ràng |
-| Voice | Mới, engine/permission | Partial/final không nhân đôi; dấu câu; sửa lời; hủy/dừng/ẩn/rotate đúng |
+| Voice | Đã nối Android SpeechRecognizer, quyền micro và panel preview; đang kiểm tra Actions/thiết bị | Partial/final không nhân đôi; dấu câu; sửa lời; hủy/dừng/ẩn/rotate đúng |
 | AI writing | Mới, backend chính thức | Proofread, Professional/Casual/Concise/Emotive; preview trước thay |
 | Dịch | Mới | Dịch văn bản chọn/đang soạn; chọn đích; giữ vùng thay hợp lệ |
 | Undo/redo | Đã qua 9 test trong CI 53264202609; chờ full gate | Lịch sử hữu hạn, thu hồi học, không thay editor/cursor khác |
@@ -104,3 +104,18 @@ Những nút AI/voice trong preview chỉ minh họa vị trí, chưa phải tí
 
 - Không còn câu hỏi thiết kế chặn nhóm1/2. Cấu hình tài khoản/model cho AI sẽ nhập trên máy,
   không yêu cầu người dùng dán khóa bí mật vào hội thoại.
+
+## Voice integration checkpoint — 2027-01-02
+
+- CI 53272357713 tại 4e0c6f8: 358 tests, sáu test VoiceDraft đỏ do lớp chưa tồn tại.
+  352 test cũ tiếp tục qua; không dùng lượt đỏ làm bằng chứng voice đã chạy.
+- Đã triển khai VoiceDraft + VoiceInput + SpeechRecognizer thực, permission Activity,
+  vi-VN/en-US/es-ES, partial/final, dấu câu, xóa từ cuối/thay lời, dừng/hủy,
+  giới hạn bản nháp và timeout chờ kết quả cuối.
+- Giữ bánh răng/Shift compact để mở Voice. Mở panel không thu âm; có trạng thái
+  thiếu service/quyền/mạng. Chỉ chèn sau thao tác Chèn, qua đường paste Keyline.
+  Snapshot và thế hệ editor chặn chèn bản nháp vào editor đã đổi; lifecycle đóng recorder.
+- Đã thêm test controller và tích hợp IME cho stale callback, chỉnh tay,
+  trường riêng tư, editor switch, undo và terminal. Chưa xác nhận xanh trước Actions.
+- Khả năng nhận giọng thực và sửa bằng bàn phím mềm trong panel IME cần kiểm tra
+  trên thiết bị; chưa tuyên bố tương đương toàn bộ trải nghiệm Gboard.

@@ -173,4 +173,22 @@
     <string name="clipboard_clear_unpinned_confirm">Xóa bản sao gần đây và giữ mục đã ghim?</string>
     <string name="clipboard_clear_all_confirm">Xóa mọi bản sao đã lưu, kể cả mục đã ghim?</string>
     <string name="clipboard_delete">Xóa</string>
+    <string name="keyboard_voice">Nhập giọng nói</string>
+    <string name="voice_preview">Bản nháp — chỉnh trước khi chèn</string>
+    <string name="voice_provider_note">Dùng dịch vụ giọng nói Android; dịch vụ có thể xử lý âm thanh qua mạng. Chỉ chèn khi bạn chọn Chèn.</string>
+    <string name="voice_discard_session">Hủy lượt nói</string>
+    <string name="voice_insert">Chèn</string>
+    <string name="voice_editor_changed">Ô nhập đã thay đổi. Mở lại giọng nói trong ô cần chèn.</string>
+    <string name="voice_listening">Đang nghe…</string>
+    <string name="voice_processing">Đang nhận kết quả…</string>
+    <string name="voice_permission">Cần quyền micro. Cấp quyền rồi mở lại nhập giọng nói.</string>
+    <string name="voice_unavailable">Thiết bị chưa có dịch vụ nhận giọng nói khả dụng.</string>
+    <string name="voice_network">Dịch vụ giọng nói không kết nối được. Bản nháp được giữ lại.</string>
+    <string name="voice_no_match">Chưa nhận được lời nói. Thử lại; bản nháp vẫn được giữ.</string>
+    <string name="voice_busy">Dịch vụ giọng nói đang bận. Hãy thử lại.</string>
+    <string name="voice_error">Nhận giọng nói đã dừng. Kiểm tra dịch vụ rồi thử lại.</string>
+    <string name="voice_ready">Sẵn sàng. Có thể nói dấu câu hoặc “xóa từ cuối”.</string>
+    <string name="voice_stop">Dừng</string>
+    <string name="voice_start">Bắt đầu nghe</string>
+    <string name="voice_grant_permission">Cấp quyền micro</string>
 </resources>

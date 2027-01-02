@@ -35,6 +35,17 @@ internal class KeyboardFrame(val keyboard: KeylineView) : FrameLayout(keyboard.c
     private val pasteKey = PasteKey(context)
     private var entries = emptyList<View>()
     private val area = Rect()
+    private var tool: View? = null
+
+    /** Temporary tools share the IME window and return to its existing layout. */
+    fun showTool(content: View?) {
+        tool?.let(::removeView)
+        tool = content
+        keyboard.visibility = if (content == null) VISIBLE else GONE
+        if (content != null) addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        place()
+        requestLayout()
+    }
 
     init {
         addView(keyboard, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -66,7 +77,7 @@ internal class KeyboardFrame(val keyboard: KeylineView) : FrameLayout(keyboard.c
 
     /** Puts the entries where the suggestions are, or hides them if the keyboard is using the bar. */
     private fun place() {
-        val free = entries.isNotEmpty() && keyboard.freeBar(area)
+        val free = tool == null && entries.isNotEmpty() && keyboard.freeBar(area)
         if (free) {
             bar.setBackgroundColor(keyboard.barColor)
             bar.measure(

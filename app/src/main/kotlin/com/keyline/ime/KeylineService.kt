@@ -43,6 +43,37 @@ class KeylineService :
     private lateinit var engine: Engine
     private lateinit var prefs: SharedPreferences
     private var view: KeylineView? = null
+    private var voicePanel: VoicePanel? = null
+    private var inputGeneration = 0L
+
+    private fun closeVoice() {
+        voicePanel?.close()
+        voicePanel = null
+        frame?.showTool(null)
+    }
+
+    override fun onVoice() {
+        if (field.incognito) return
+        val target = currentInputConnection ?: return
+        if (!typing.isEmpty) target.finishComposingText()
+        resetWord()
+        forgetLastEdit()
+        closeVoice()
+        val generation = inputGeneration
+        val snapshot = if (field.isTerminal) null else EditHistory.State.read(target)
+        val start = selStart
+        val end = selEnd
+        voicePanel = VoicePanel(this, engine.language, {
+            startActivity(Intent(this, MicrophoneActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }, { text ->
+            val valid = text.isNotBlank() && text.length <= 16_384 && inputGeneration == generation &&
+                currentInputConnection === target && selStart == start && selEnd == end &&
+                (field.isTerminal || snapshot != null && EditHistory.State.read(target) == snapshot)
+            if (valid) onPaste(text)
+            valid
+        }, ::closeVoice)
+        frame?.showTool(voicePanel)
+    }
 
     /** The field being typed in. */
     private var field = Field(EditorInfo())
@@ -388,6 +419,8 @@ class KeylineService :
 
     override fun onStartInput(info: EditorInfo?, restarting: Boolean) {
         super.onStartInput(info, restarting)
+        inputGeneration++
+        closeVoice()
         clearEditHistory()
         terminalConnection = null
         // Entries may come before the keyboard shows, but never before this.
@@ -398,6 +431,8 @@ class KeylineService :
 
     override fun onFinishInput() {
         super.onFinishInput()
+        inputGeneration++
+        closeVoice()
         clearEditHistory()
         terminalConnection = null
         logins.clear()
@@ -433,6 +468,8 @@ class KeylineService :
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        inputGeneration++
+        closeVoice()
         clearEditHistory()
         terminalConnection = null
         resetWord()
@@ -457,6 +494,8 @@ class KeylineService :
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        inputGeneration++
+        closeVoice()
         clearEditHistory()
         if (!typing.isEmpty) connection?.finishComposingText()
         resetWord()
@@ -468,6 +507,7 @@ class KeylineService :
     }
 
     override fun onDestroy() {
+        closeVoice()
         prefs.unregisterOnSharedPreferenceChangeListener(this)
         clipboard?.removePrimaryClipChangedListener(clipListener)
         handler.removeCallbacksAndMessages(null)
@@ -837,6 +877,7 @@ class KeylineService :
     }
 
     override fun onHide() {
+        closeVoice()
         clearEditHistory()
         // Preserve exactly what is showing; hiding must not select a candidate or add a space.
         if (!typing.isEmpty) connection?.finishComposingText()
