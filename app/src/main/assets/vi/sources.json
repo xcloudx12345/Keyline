@@ -1,7 +1,47 @@
 {
   "conversation_weight": 32,
+  "corpus": {
+    "chat_split": "sha256(normalised syllable sequence) modulo 10 == 0",
+    "held_out": {
+      "chat": 2359,
+      "news": 1120
+    },
+    "sources": {
+      "alt-v20191206-vi.txt.gz": {
+        "license": "CC BY 4.0",
+        "sha256": "92783741025393bb4531243b746eba03f50fcfa22f9ba8aa3c494f7673a1a4f2",
+        "url": "https://object.pouta.csc.fi/OPUS-ALT/v20191206/mono/vi.txt.gz"
+      },
+      "tatoeba-v2023-04-12-vi.txt.gz": {
+        "license": "CC BY 2.0 FR",
+        "sha256": "3c4188d7d83870d9b684ed7d67c2c4381a2332e52021b05f3c11915f58e1f590",
+        "url": "https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/mono/vi.txt.gz"
+      }
+    },
+    "training_sentences": {
+      "alt": 9891,
+      "authored": 89,
+      "tatoeba": 21463,
+      "ud": 1385
+    },
+    "variants": {
+      "ends.txt": {
+        "bigram_min": 3,
+        "model_bytes": 2050697,
+        "trigram_min": 5,
+        "weights": {
+          "alt": 1,
+          "authored": 32,
+          "tatoeba": 4,
+          "ud": 1
+        }
+      }
+    },
+    "vocabulary": "unchanged baseline vocabulary and frequency counts"
+  },
   "license": "CC-BY-SA-4.0",
   "note": "Development sentences are used only for evaluation. FrequencyWords is pretrained subtitle data.",
+  "recipe": "w4a32",
   "sources": {
     "LICENSE.txt": {
       "git_blob": "410c7bb01820c06bc0d42b04c01687491ce2dc5c",
