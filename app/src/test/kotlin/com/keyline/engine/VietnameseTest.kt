@@ -113,4 +113,15 @@ class VietnameseTest {
             assertTrue("$prev -> "+lm.predict(prev, 3), next in lm.predict(prev, 3))
         }
     }
+
+    @Test fun aPhraseFromTheThirdWordDoesNotHideThatWord() {
+        val lm = LanguageModel(vietnamese = true).apply {
+            loadBase("xin\t100\nlỗi\t100\nhãy\t100\nchào\t100\nbạn\t100\n".reader())
+            loadBigrams("xin\t270\tlỗi\t100\thãy\t90\tchào\t80\n".reader())
+            loadTrigrams("xin\tchào\t1000\tbạn\t1000\n".reader())
+        }
+        val choices = lm.predictWithPhrases("xin", 8)
+        assertEquals(listOf("lỗi", "hãy", "chào"), choices.take(3))
+        assertTrue(choices.toString(), choices.indexOf("chào bạn") >= 3)
+    }
 }

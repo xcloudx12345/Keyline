@@ -134,3 +134,10 @@ Những nút AI/voice trong preview chỉ minh họa vị trí, chưa phải tí
   và hai cụm composing có dữ liệu, giữ nguyên các test hành vi cũ.
 - Bổ sung bàn phím sửa preview riêng trong panel voice: không đổi InputConnection
   của app, có Telex/VNI, vùng chọn, Shift và xóa grapheme Unicode. Chờ Actions.
+
+- CI53294448350 tại0369fe3:374 tests,2 lỗi; sáu test mới cho bàn phím sửa bản nháp
+  và timeout voice đều qua. w4a32 khôi phục “chào” trong top3 engine, nhưng cụm
+  “chào bạn” từ hạng3 chiếm chỗ của từ đơn. Đã giữ từ đơn thứ3 khi cụm của nó
+  được thêm; có regression model nhỏ độc lập. Giữ nguyên expectation hiện có.
+- Đang kiểm tra đổi case theo codepoint/combining mark, vùng chọn ngược và ký tự
+  mở rộng (ß→Ss/SS); tắt transition/theme fade khi hệ thống tắt animator.

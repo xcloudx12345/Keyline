@@ -1271,15 +1271,17 @@ class KeylineService :
      */
     private fun changeCaseOfSelection(): Boolean {
         val ic = connection ?: return false
-        if (selStart < 0 || selEnd <= selStart) return false
+        if (selStart < 0 || selEnd < 0 || selEnd == selStart) return false
+        val start = minOf(selStart, selEnd)
+        val end = maxOf(selStart, selEnd)
+        val reversed = selStart > selEnd
         val selected = ic.getSelectedText(0)?.toString()
-        if (selected.isNullOrEmpty() || selected.length != selEnd - selStart) return false
+        if (selected.isNullOrEmpty() || selected.length != end - start) return false
         val changed = nextCase(selected)
         if (changed != selected) {
-            val start = selStart
             ic.beginBatchEdit()
             ic.commitText(changed, 1)
-            ic.setSelection(start, start + changed.length)
+            if (reversed) ic.setSelection(start + changed.length, start) else ic.setSelection(start, start + changed.length)
             ic.endBatchEdit()
         }
         return true

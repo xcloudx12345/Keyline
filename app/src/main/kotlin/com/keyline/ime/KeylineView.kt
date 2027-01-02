@@ -1,5 +1,6 @@
 package com.keyline.ime
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -472,7 +473,7 @@ internal class KeylineView(context: Context) : View(context) {
      */
     private fun animateChange(change: () -> Unit) {
         val w = width
-        if (w == 0 || slide != null || !isAttachedToWindow) {
+        if (w == 0 || slide != null || !isAttachedToWindow || !ValueAnimator.areAnimatorsEnabled()) {
             change()
             return
         }

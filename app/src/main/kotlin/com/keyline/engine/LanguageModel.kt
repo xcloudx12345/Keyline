@@ -278,14 +278,17 @@ class LanguageModel(
         if (!vietnamese || k < 3) return single
         val before = contextWord(prev)
         if (before < 0) return single
-        val phrases = single.take(3).mapNotNull { first ->
-            val row = baseTriples[before to find(first)] ?: return@mapNotNull null
+        fun phrase(first: String): String? {
+            val row = baseTriples[before to find(first)] ?: return null
             val best = row.next.indices.filter { !isBlocked(row.next[it]) }.maxByOrNull { row.count[it] }
-                ?: return@mapNotNull null
-            if (row.count[best] < MIN_PHRASE_COUNT || row.count[best].toDouble() / row.total < MIN_PHRASE_SHARE) null
+                ?: return null
+            return if (row.count[best] < MIN_PHRASE_COUNT || row.count[best].toDouble() / row.total < MIN_PHRASE_SHARE) null
             else "$first ${words[row.next[best]]}"
-        }.distinct()
-        return (single.take(2) + phrases + single.drop(2)).take(k)
+        }
+        val leading = single.take(2).mapNotNull(::phrase).distinct()
+        // A phrase extending the third choice must not hide that single-word choice.
+        val third = single.drop(2).take(1)
+        return (single.take(2) + leading + third + third.mapNotNull(::phrase) + single.drop(3)).take(k)
     }
 
     /** The final syllable for learning; the optional earlier syllable is only decoding context. */
