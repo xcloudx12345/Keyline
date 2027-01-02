@@ -4,6 +4,27 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GlideDecoderTest {
+    private fun bundledVietnamese() = LanguageModel(vietnamese = true).apply {
+        val dir = listOf(java.io.File("src/main/assets/vi"), java.io.File("app/src/main/assets/vi")).first { it.exists() }
+        java.io.File(dir, "words.txt").reader().use(::loadBase)
+        java.io.File(dir, "bigrams.txt").reader().use(::loadBigrams)
+        java.io.File(dir, "trigrams.txt").reader().use(::loadTrigrams)
+    }
+
+    @Test fun aCountingSequenceDisambiguatesTamAndPreservesOtherMeanings() {
+        val model = bundledVietnamese()
+        val glide = GlideDecoder(model)
+        var context: String? = null
+        val sequence = listOf("một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín", "mười")
+        for (word in sequence) {
+            val choices = glide.decode(path(word), centers, context)
+            assertEquals("$context -> $choices", word, choices.firstOrNull()?.word)
+            context = listOfNotNull(context?.substringAfterLast(' '), word).joinToString(" ")
+        }
+        assertEquals("tám", glide.decode(path("tam"), centers, "sáu bảy").first().word)
+        assertTrue(glide.decode(path("tam"), centers, null).any { it.word == "tâm" })
+    }
+
     private val centers = buildMap {
         for ((r, row) in listOf("qwertyuiop", "asdfghjkl", "zxcvbnm").withIndex()) {
             val indent = (10 - row.length) / 2f
