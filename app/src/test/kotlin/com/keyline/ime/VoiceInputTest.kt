@@ -4,6 +4,9 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import android.os.Looper
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 class VoiceInputTest {
@@ -99,6 +102,20 @@ class VoiceInputTest {
         val closes = driver.closes
         driver.states[0](VoiceInput.State.NETWORK)
         driver.results[0]("muộn", true)
+        assertTrue(driver.closes > closes)
+        assertEquals("bản nháp", draft.getText())
+    }
+
+    @Test fun naturalEndOfSpeechCannotHoldMicrophoneOrAcceptResultsIndefinitely() {
+        val draft = VoiceDraft()
+        val driver = Driver()
+        val voice = VoiceInput(draft, driver, { true }) {}
+        voice.start("vi-VN")
+        driver.results[0]("bản nháp", false)
+        driver.states[0](VoiceInput.State.PROCESSING)
+        val closes = driver.closes
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6))
+        driver.results[0]("kết quả quá muộn", true)
         assertTrue(driver.closes > closes)
         assertEquals("bản nháp", draft.getText())
     }

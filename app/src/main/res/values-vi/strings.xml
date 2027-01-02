@@ -191,4 +191,6 @@
     <string name="voice_stop">Dừng</string>
     <string name="voice_start">Bắt đầu nghe</string>
     <string name="voice_grant_permission">Cấp quyền micro</string>
+    <string name="voice_edit">Sửa bản nháp</string>
+    <string name="voice_edit_done">Sửa xong</string>
 </resources>

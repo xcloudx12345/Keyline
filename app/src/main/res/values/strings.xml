@@ -201,4 +201,6 @@
     <string name="voice_stop">Stop</string>
     <string name="voice_start">Listen</string>
     <string name="voice_grant_permission">Allow microphone</string>
+    <string name="voice_edit">Edit draft</string>
+    <string name="voice_edit_done">Done editing</string>
 </resources>

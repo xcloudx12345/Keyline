@@ -1498,11 +1498,12 @@ class KeylineService :
         // Space still accepts the original boxed word, and no unseen chain is invented.
         val context = listOfNotNull(typing.prev, word).joinToString(" ")
         val words = decoder.languageModel
-        val next = words.context(context).seen.entries.sortedByDescending { it.value }
-            .firstOrNull { !words.isBlocked(it.key) }?.let { words.word(it.key) } ?: return choices
-        val phrase = Suggestion("$word $next", Kind.WORD)
-        val items = choices.items.filterNot { it.text.equals(phrase.text, ignoreCase = true) }.toMutableList()
-        items.add((choices.boxed + 1).coerceAtMost(items.size), phrase)
+        val phrases = words.context(context).seen.entries.sortedByDescending { it.value }
+            .filterNot { words.isBlocked(it.key) }.take(2)
+            .map { Suggestion("$word "+words.word(it.key), Kind.WORD) }
+        if (phrases.isEmpty()) return choices
+        val items = choices.items.filterNot { item -> phrases.any { it.text.equals(item.text, ignoreCase = true) } }.toMutableList()
+        items.addAll((choices.boxed + 1).coerceAtMost(items.size), phrases)
         return Suggestions(items, choices.boxed, choices.typed, choices.room)
     }
 

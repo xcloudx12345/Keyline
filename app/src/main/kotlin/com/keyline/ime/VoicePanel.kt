@@ -6,6 +6,7 @@ import android.text.InputFilter
 import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -13,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import com.keyline.R
+import com.keyline.engine.VietnameseMode
 
 /** Opening this preview never starts the microphone or writes to the editor. */
 internal class VoicePanel(
@@ -37,6 +39,15 @@ internal class VoicePanel(
     private val languagePicker = Spinner(context)
     private val listen = Button(context)
     private val apply = Button(context)
+    private val edit = Button(context)
+    private var editing = false
+    internal val editKeys = KeylineView(context).apply {
+        this.language = language
+        setBase(Base.FULL)
+        incognito = true
+        glideEnabled = false
+        visibility = View.GONE
+    }
     private val voice = VoiceInput.android(context, draft, ::render)
 
     init {
@@ -97,6 +108,14 @@ internal class VoicePanel(
                 setOnClickListener { dismiss() }
             }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         })
+        edit.tag = "voice_edit"
+        edit.setText(R.string.voice_edit)
+        edit.setOnClickListener { setEditing(!editing) }
+        addView(edit)
+        editKeys.listener = DraftKeyboard(preview, editKeys,
+            if (language == Language.VIETNAMESE) Prefs.vietnameseInput(context) else VietnameseMode.PREDICT,
+        ) { setEditing(false) }
+        addView(editKeys)
         render(VoiceInput.State.READY)
     }
 
@@ -125,5 +144,20 @@ internal class VoicePanel(
         languagePicker.isEnabled = next !in setOf(VoiceInput.State.LISTENING, VoiceInput.State.PROCESSING)
     }
 
-    fun close() = voice.close()
+    private fun setEditing(on: Boolean) {
+        voice.stop(notify = false)
+        editing = on
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            child.visibility = when (child) {
+                edit, preview -> View.VISIBLE
+                editKeys -> if (on) View.VISIBLE else View.GONE
+                else -> if (on) View.GONE else View.VISIBLE
+            }
+        }
+        edit.setText(if (on) R.string.voice_edit_done else R.string.voice_edit)
+        if (!on) render(VoiceInput.State.READY)
+    }
+
+    fun close() { voice.close(); editKeys.listener = null }
 }

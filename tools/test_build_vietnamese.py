@@ -8,7 +8,7 @@ class VietnameseDataTest(unittest.TestCase):
     def test_promotion_preserves_vocabulary_and_does_not_mutate_baseline(self):
         baseline = {'words.txt': 'tôi\t100\n', 'bigrams.txt': 'old', 'trigrams.txt': '', 'ends.txt': ''}
         selected = dict(baseline, **{'bigrams.txt': 'measured'})
-        result = pipeline.select_model(baseline, {'w4': selected}, 'w4')
+        result = pipeline.select_model(baseline, {'w4a32': selected}, 'w4a32')
         self.assertEqual('measured', result['bigrams.txt'])
         self.assertEqual('old', baseline['bigrams.txt'])
         result['bigrams.txt'] = 'other'
@@ -19,7 +19,7 @@ class VietnameseDataTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             pipeline.select_model(baseline, {}, 'w8')
         with self.assertRaises(ValueError):
-            pipeline.select_model(baseline, {'w4': {'words.txt': 'changed'}}, 'w4')
+            pipeline.select_model(baseline, {'w4a32': {'words.txt': 'changed'}}, 'w4a32')
 
     def prepare(self, **kwargs):
         fn = getattr(pipeline, 'prepare_corpora', None)

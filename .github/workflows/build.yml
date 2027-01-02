@@ -34,10 +34,10 @@ jobs:
         run: python3 tools/build_vietnamese.py --check
       - name: Compare the selected recipe with committed assets
         run: |
-          if git show HEAD:app/src/main/assets/vi/sources.json | python3 -c 'import json,sys; sys.exit(json.load(sys.stdin).get("recipe") != "w4")'; then
+          if git show HEAD:app/src/main/assets/vi/sources.json | python3 -c 'import json,sys; sys.exit(json.load(sys.stdin).get("recipe") != "w4a32")'; then
             git diff --exit-code -- app/src/main/assets/vi/
           else
-            echo 'Bootstrapping measured w4 assets; the tested pack will be committed by the trusted data job.'
+            echo 'Bootstrapping measured w4a32 assets; the tested pack will be committed by the trusted data job.'
           fi
       - name: Build, test, lint and measure Vietnamese predictions
         run: ./gradlew --no-daemon assembleDebug assembleRelease test lintDebug vietnameseBenchmark
@@ -47,10 +47,10 @@ jobs:
           import json
           from pathlib import Path
           report = json.loads(Path('build/reports/vietnamese/corpus-matrix.json').read_text())
-          selected = report['variants']['w4']
+          selected = report['variants']['w4a32']
           assert selected['eligible'], selected
           for name in ('words.txt', 'bigrams.txt', 'trigrams.txt', 'ends.txt'):
-              assert (Path('app/src/main/assets/vi') / name).read_bytes() == (Path('build/vietnamese/experiments/w4') / name).read_bytes(), name
+              assert (Path('app/src/main/assets/vi') / name).read_bytes() == (Path('build/vietnamese/experiments/w4a32') / name).read_bytes(), name
           assert sum(p.stat().st_size for p in Path('app/src/main/assets/vi').iterdir() if p.is_file()) <= 2_500_000
           PY
       - name: Verify APK identity and signing

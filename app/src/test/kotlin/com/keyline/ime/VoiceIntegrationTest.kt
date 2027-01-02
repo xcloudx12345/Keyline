@@ -76,4 +76,23 @@ class VoiceIntegrationTest {
         assertEquals("nội dung", field.toString())
         assertTrue(field.actions.isEmpty())
     }
+
+    @Test fun localKeyboardEditsPreviewWithoutTouchingTheExternalField() {
+        val kb = RunningKeyboard()
+        val field = kb.field()
+        kb.service.onVoice()
+        val panel = panel(kb)!!
+        panel.preview.setText("tôi đang học")
+        panel.preview.setSelection(9, 12)
+        panel.findViewWithTag<Button>("voice_edit").performClick()
+        val keys = panel.editKeys.listener!!
+        keys.onText("làm")
+        keys.onSpace()
+        keys.onText("việc")
+        assertEquals("tôi đang làm việc", panel.preview.text.toString())
+        assertEquals("", field.toString())
+        panel.findViewWithTag<Button>("voice_edit").performClick()
+        panel.findViewWithTag<Button>("voice_insert").performClick()
+        assertEquals("tôi đang làm việc", field.toString())
+    }
 }

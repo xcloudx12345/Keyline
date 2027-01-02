@@ -103,11 +103,11 @@ def prepare_corpora(train_text, conversation, dev_text, tatoeba, alt):
             'held_out_chat': [held_chat[k] for k in sorted(held_chat)]}
 
 
-def build_extended(base_words, corpora, tatoeba_weight):
+def build_extended(base_words, corpora, tatoeba_weight, authored_weight=8):
     vocabulary = {line.split('\t')[0] for line in base_words.splitlines()}
     pairs, triples = defaultdict(Counter), defaultdict(Counter)
     totals, ends = Counter(), Counter()
-    weights = {'ud': 1, 'alt': 1, 'tatoeba': tatoeba_weight, 'authored': 8}
+    weights = {'ud': 1, 'alt': 1, 'tatoeba': tatoeba_weight, 'authored': authored_weight}
     for name, sentences in corpora['training'].items():
         weight = weights[name]
         for sentence in sentences:
@@ -185,21 +185,21 @@ def corpus_experiments(cache, download, source, conversation, base_words):
     for name, text in baseline.items():
         (baseline_dir / name).write_text(text, encoding='utf-8')
     variants = {'baseline': baseline}
-    for weight in (2, 4, 8):
-        generated, policy = build_extended(base_words, corpora, weight)
-        variants[f'w{weight}'] = generated
-        out = root / 'experiments' / f'w{weight}'
+    for name, weight, authored_weight in [('w2', 2, 8), ('w4', 4, 8), ('w8', 8, 8), ('w4a32', 4, 32)]:
+        generated, policy = build_extended(base_words, corpora, weight, authored_weight)
+        variants[name] = generated
+        out = root / 'experiments' / name
         out.mkdir(parents=True, exist_ok=True)
         for name, text in generated.items():
             (out / name).write_text(text, encoding='utf-8')
-        metadata['variants'][f'w{weight}'] = dict(policy, model_bytes=sum(len(t.encode()) for t in generated.values()))
+        metadata['variants'][name] = dict(policy, model_bytes=sum(len(t.encode()) for t in generated.values()))
     (root / 'experiments/sources.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2, sort_keys=True) + '\n', encoding='utf-8')
     return variants, metadata
 
 
 def select_model(baseline, variants, recipe):
     """Promote only measured models, preserving the pinned vocabulary and caller state."""
-    if recipe not in ('baseline', 'w4'):
+    if recipe not in ('baseline', 'w4a32'):
         raise ValueError(f'Unapproved corpus recipe: {recipe}')
     selected = dict(baseline if recipe == 'baseline' else variants[recipe])
     if selected['words.txt'] != baseline['words.txt']:
@@ -319,7 +319,7 @@ def main():
     parser.add_argument("--download", action="store_true")
     parser.add_argument("--check", action="store_true")
     parser.add_argument('--corpus-experiment', action='store_true', help='Prepare isolated corpus variants; do not promote them to app assets')
-    parser.add_argument('--recipe', choices=('baseline', 'w4'), default='w4', help='Measured corpus recipe bundled in the app')
+    parser.add_argument('--recipe', choices=('baseline', 'w4a32'), default='w4a32', help='Corpus recipe bundled in the app; enforced against benchmark and input gates in CI')
     parser.add_argument("--cache", type=Path, default=ROOT / "build/vietnamese/sources")
     args = parser.parse_args()
     source = read_sources(args.cache, args.download)
@@ -350,7 +350,7 @@ def main():
         "license": "CC-BY-SA-4.0",
         "sources": {name: {"url": url, "git_blob": blob} for name, (url, blob) in SOURCES.items()},
         "training_sentences": len(train),
-        "conversation_weight": 8 if args.recipe == 'w4' else 32,
+        "conversation_weight": 32,
         "recipe": args.recipe,
         "corpus": metadata if args.recipe != 'baseline' else None,
         "token_unit": "space-separated syllable; punctuation breaks context",

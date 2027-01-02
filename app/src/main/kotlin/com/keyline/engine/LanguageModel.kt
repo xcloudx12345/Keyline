@@ -278,7 +278,7 @@ class LanguageModel(
         if (!vietnamese || k < 3) return single
         val before = contextWord(prev)
         if (before < 0) return single
-        val phrases = single.take(2).mapNotNull { first ->
+        val phrases = single.take(3).mapNotNull { first ->
             val row = baseTriples[before to find(first)] ?: return@mapNotNull null
             val best = row.next.indices.filter { !isBlocked(row.next[it]) }.maxByOrNull { row.count[it] }
                 ?: return@mapNotNull null

@@ -100,7 +100,7 @@ fun main() {
     val metrics = linkedMapOf<String, Map<String, ViCorpusMetric>>()
     // Warm the same decoder paths before timing any recipe.
     measureVietnamese(File(experiments, "baseline"), File("build/vietnamese/held_out_chat.txt"), "warmup")
-    for (variant in listOf("baseline", "w2", "w4", "w8")) {
+    for (variant in listOf("baseline", "w2", "w4", "w8", "w4a32")) {
         metrics[variant] = listOf("news", "chat").associateWith { domain ->
             measureVietnamese(File(experiments, variant), File("build/vietnamese/held_out_$domain.txt"), domain)
         }
@@ -119,7 +119,7 @@ fun main() {
     val report = """
         {
           "variants": {$variants},
-          "limits": "Tatoeba evaluation is translated conversational text, not real phone chat. Vocabulary remains pretrained and can overlap evaluation. No parity or device latency claim. Recipes are compared in the same process; the app bundles the selected w4 recipe."
+          "limits": "Tatoeba evaluation is translated conversational text, not real phone chat. Vocabulary remains pretrained and can overlap evaluation. No parity or device latency claim. Recipes are compared in the same process; the app bundles the selected w4a32 recipe."
         }
     """.trimIndent() + "\n"
     File(output, "corpus-matrix.json").writeText(report)

@@ -128,3 +128,9 @@ Những nút AI/voice trong preview chỉ minh họa vị trí, chưa phải tí
 - Đang chọn corpus w4 đã đo cho bản cài; thêm kiểm tra asset trùng recipe,
   gate chất lượng/độ trễ/dung lượng, chữ ký APK và bước commit dữ liệu đã qua CI.
   Chưa dùng lượt xanh trước thay đổi để xác nhận corpus mới đã đóng gói.
+
+- CI53293813010 tại ba00cc2:368 tests,5 lỗi về vị trí “chào” và cụm composing.
+  Không đạt promotion; data-persistence chưa chạy. Thử variant w4a32 (authored32)
+  và hai cụm composing có dữ liệu, giữ nguyên các test hành vi cũ.
+- Bổ sung bàn phím sửa preview riêng trong panel voice: không đổi InputConnection
+  của app, có Telex/VNI, vùng chọn, Shift và xóa grapheme Unicode. Chờ Actions.
