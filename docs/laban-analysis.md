@@ -65,3 +65,67 @@ thành ngưỡng của Keyline. Vì vậy chưa thể khẳng định đã hiể
 Đây là cải thiện hành vi và cơ chế an toàn dữ liệu cá nhân. Chưa có benchmark
 cụm trên tập giữ riêng hoặc xác minh thiết bị thật; không tuyên bố chất lượng
 tương đương Laban.
+
+## Đào sâu đường tự sửa — 2027-01-02
+
+Tái sử dụng source giải biên dịch và ARM64 đã có, không tải hay chạy APK mới.
+Thư viện ARM64 có SHA-256
+`f10157fe85745fc3c260cb5ef36f9d86d0d528ce4a1b7facd111e64b963a7ef9`.
+REA xác nhận inventory export, parent Evidence
+`ev_229df517d2069665c9e9dbcf40f6e1a003e24e22094e5a76bef20619bf0ba047`.
+Chỉ 1.953 dynamic export được liệt kê; chúng không đặt tên đầy đủ engine.
+
+### Các cổng Java đã quan sát
+
+- `LatinIME.h0`, dòng 4341–4406: chỉ khởi tạo correction khi `m0` bật,
+  composer là `VietComposer`, có Suggest và keyboard. Nó lấy tối đa **3 từ
+  trước** từ input connection hoặc history learner. Giới hạn này khác giao
+  diện 7 từ của đường suggestions; không suy ra correction dùng mô hình 7-gram.
+- `SettingsValues`, dòng 199–203, 222–247, 315: `m0` phụ thuộc lựa chọn
+  `auto_correction_threshold_v3` khác Off và thuộc tính field. Dự đoán từ kế
+  tiếp có cờ `next_word_prediction_force_enable` riêng. Session còn nhận
+  input method, enhanced Telex, modern style, spell check và quick prefix/suffix.
+  Hàm đọc threshold float `SettingsValues.i` có tồn tại, nhưng constructor
+  đang xem bỏ giá trị trả về; không gán float này thành ngưỡng native.
+- `CorrectionThread.c`, dòng 113–209: gom handle main, history và từ điển bổ
+  sung; gọi `BinaryDictionary.c` để kiểm tra từ trước khi lấy kết quả correction.
+  Có nhánh riêng cho trạng thái backspace, không chỉ xóa một ký tự khỏi gợi ý cũ.
+- `LatinIME.b0`, dòng 3684–3765: khi chốt, lấy phần tử đầu của **kết quả phiên
+  correction**, giữ nguyên đầu vào nếu không có kết quả, và bỏ ứng viên sửa
+  khi chuỗi composing chứa dấu cách. Không lấy trực tiếp hạng 0 của next-word.
+
+### Nhánh native được đối chiếu bằng disassembly
+
+| Vị trí ARM64 | Quan sát | Giới hạn |
+| --- | --- | --- |
+| `0x4f074` → `0x79fac` | JNI `checkWordExistInAnyDictNative` chuyển handle/từ/độ dài vào routine kiểm tra. Nhánh wrapper trả false khi thiếu một số handle hoặc độ dài lớn hơn 47. | Không hiểu false là từ sai trong mọi trường hợp: còn trường hợp dữ liệu chưa sẵn sàng. |
+| `0x79ffc`–`0x7a038` | Main và handle bổ sung dùng kết quả lookup khác -1; nhánh history so sánh kết quả với 30, chỉ đi nhánh nhận biết khi lớn hơn 30. | 30 thuộc cổng nhận biết từ ở nhánh này, không là ngưỡng autocorrect chung hoặc số lần người dùng gõ. |
+| `0x7a13c`–`0x7a184` | Có lookup fallback qua hai handle còn lại. Sau các lookup còn gọi helper khác và kiểm tra cờ. | Chưa xác định đầy đủ ý nghĩa helper/cờ; không tuyên bố mọi từ nằm trong dictionary đều được giữ tuyệt đối. |
+| `0x4f198`, `0x4f1d4` | Append đầu vào nhảy tới `0x7ac58`; start phiên gọi `0x7a718`. | Bằng chứng phiên native có trạng thái; chưa xác định thuật toán tìm kiếm trong phiên. |
+
+Lookup ở `0x9353c` gọi virtual slot 64 rồi slot 80; đường
+`getProbabilityNative` (`0x4cfcc`) đi qua `0x93324` và lookup slot 40.
+Hai đường khác nhau trước bước lấy điểm: không coi chúng hoàn toàn tương đương
+chỉ vì cùng trả số nguyên hoặc dùng -1.
+
+Hai capture objdump của REA giữ đủ raw stdout (4.688 và 5.284 byte, exit 0);
+một số bản render terminal bị lược, không phải mất raw instruction. Evidence:
+`ev_eca04a91073dcbbe245fd5d2691b57f4a2e057a220544b3c0043a14d3d3368b5` và
+`ev_de42e4de7b3146eb2d67919babf408615a4405f76fef61006551b94b7bbd5d2d`.
+Bundle lưu ngoài repo ở
+`/tmp/keyline-reference-apks/laban-native/core-correction-evidence-20270102.json`.
+Đây là chạy công cụ disassembly, không là chạy Laban hoặc đo hành vi điện thoại.
+
+### Kết quả và phần còn mở
+
+- **Đã trả lời:** cổng bật correction, ngữ cảnh Java tối đa 3 từ, đường chốt
+  correction riêng với next-word và một phần cổng nhận biết từ native.
+- **Trả lời một phần:** lookup nhiều từ điển và history có điều kiện điểm riêng.
+  Còn helper/cờ sau lookup, công thức điểm và giới hạn search/pruning chưa rõ.
+- **Chưa xác minh:** đầu ra với dữ liệu/thiết lập thực tế và độ trễ trên máy.
+
+Đối chiếu Keyline: Decoder đã tách `autocorrection` khỏi `Context.predict`,
+bảo vệ dấu người dùng gõ và từ đã duyệt; chưa cần thêm worker/state machine
+chỉ để giống kiến trúc Laban. Phần cần đo tiếp là correction precision/false
+replacement trên tập lỗi gõ riêng, bên cạnh next-top3 và phục hồi dấu hiện có.
+Không đưa ngưỡng 30 hoặc mã Laban vào Keyline khi chưa có thước đo tương ứng.

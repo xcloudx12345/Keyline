@@ -66,7 +66,7 @@ ranh giới native và phần chưa biết; không chép mã/từ điển riêng
 ## Mockup
 
 [keyline-features-preview.html](keyline-features-preview.html) là preview tĩnh cho bố cục.
-Những nút AI/voice trong preview chỉ minh họa vị trí, chưa phải tính năng chạy.
+Preview không thực thi tính năng. Các công cụ AI/dịch/OCR/layout nâng cao đã gỡ khỏi preview.
 
 ## Evidence update — 2027-01-02
 
