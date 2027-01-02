@@ -44,9 +44,11 @@ class KeylineService :
     private lateinit var prefs: SharedPreferences
     private var view: KeylineView? = null
     private var voicePanel: VoicePanel? = null
+    private var voiceGeneration = 0L
     private var inputGeneration = 0L
 
     private fun closeVoice() {
+        voiceGeneration++
         voicePanel?.close()
         voicePanel = null
         frame?.showTool(null)
@@ -59,6 +61,7 @@ class KeylineService :
         resetWord()
         forgetLastEdit()
         closeVoice()
+        val voiceSession = voiceGeneration
         val generation = inputGeneration
         val snapshot = if (field.isTerminal) null else EditHistory.State.read(target)
         val start = selStart
@@ -66,7 +69,7 @@ class KeylineService :
         voicePanel = VoicePanel(this, engine.language, {
             startActivity(Intent(this, MicrophoneActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }, { text ->
-            val valid = text.isNotBlank() && text.length <= 16_384 && inputGeneration == generation &&
+            val valid = text.isNotBlank() && text.length <= 16_384 && voiceGeneration == voiceSession && inputGeneration == generation &&
                 currentInputConnection === target && selStart == start && selEnd == end &&
                 (field.isTerminal || snapshot != null && EditHistory.State.read(target) == snapshot)
             if (valid) onPaste(text)
@@ -357,6 +360,7 @@ class KeylineService :
         Prefs.language(this) == Language.VIETNAMESE && Prefs.vietnameseInput(this) == VietnameseMode.VNI
 
     override fun onCreateInputView(): View {
+        closeVoice()
         val v = KeylineView(this)
         view = v
         v.listener = this
@@ -393,6 +397,15 @@ class KeylineService :
      */
     override fun onComputeInsets(outInsets: Insets) {
         super.onComputeInsets(outInsets)
+        if (voicePanel != null && isInputViewShown) {
+            val frame = frame ?: return
+            val location = IntArray(2).also(frame::getLocationInWindow)
+            outInsets.contentTopInsets = location[1]
+            outInsets.visibleTopInsets = location[1]
+            outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+            outInsets.touchableRegion.set(location[0], location[1], location[0] + frame.width, location[1] + frame.height)
+            return
+        }
         val view = view ?: return
         if (!isInputViewShown || view.height == 0) return
         val (_, y) = IntArray(2).also(view::getLocationInWindow)
@@ -405,11 +418,12 @@ class KeylineService :
 
     /** The phone's back, in emoji search: out of the search, not the keyboard. */
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        val goesBack = keyCode == KeyEvent.KEYCODE_BACK && isInputViewShown && view?.canGoBack() == true
+        val goesBack = keyCode == KeyEvent.KEYCODE_BACK && isInputViewShown && (voicePanel != null || view?.canGoBack() == true)
         return goesBack || super.onKeyDown(keyCode, event) // acted on when let go
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK && isInputViewShown) voicePanel?.let { it.back(); return true }
         val wentBack = keyCode == KeyEvent.KEYCODE_BACK && isInputViewShown && view?.back() == true
         return wentBack || super.onKeyUp(keyCode, event)
     }

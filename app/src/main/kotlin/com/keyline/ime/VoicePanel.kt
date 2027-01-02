@@ -160,4 +160,6 @@ internal class VoicePanel(
     }
 
     fun close() { voice.close(); editKeys.listener = null }
+
+    fun back() { if (editing) setEditing(false) else dismiss() }
 }

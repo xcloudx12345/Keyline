@@ -87,6 +87,21 @@ class VietnameseTest {
         assertTrue(lm.predict("chào", -1).isEmpty())
     }
 
+    @Test fun equalPriorsKeepDictionaryOrderAndLearningStillChangesTheTopChoices() {
+        val lm = LanguageModel(vietnamese = true).apply {
+            loadBase("xin\t100\nchào\t100\nbạn\t100\nơn\t100\ncảm\t100\n".reader())
+        }
+        assertEquals(listOf("xin", "chào", "bạn"), lm.predict(null, 3))
+        assertEquals(listOf("xin", "chào", "bạn", "ơn", "cảm"), lm.predict(null, Int.MAX_VALUE))
+        repeat(50) { lm.learn("cảm", null) }
+        assertEquals(listOf("cảm", "xin", "chào"), lm.predict(null, 3))
+        lm.forget("cảm")
+        lm.forget("chào")
+        assertEquals(listOf("xin", "bạn", "ơn"), lm.predict(null, 3))
+        lm.clearUserData()
+        assertEquals(listOf("xin", "chào", "bạn"), lm.predict(null, 3))
+    }
+
     @Test fun unaccentedTextBeforeTheCursorStillProvidesContext() {
         val lm = LanguageModel(vietnamese = true).apply {
             loadBase("tôi\t100\năn\t100\n".reader())

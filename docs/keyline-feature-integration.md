@@ -152,3 +152,19 @@ Những nút AI/voice trong preview chỉ minh họa vị trí, chưa phải tí
 - Voice, draft keyboard, Unicode case và reduced motion đã qua CI mô phỏng;
   microphone/provider và cảm giác thao tác trên điện thoại chưa được xác nhận.
   Các nhóm AI/OCR/media/layout/accessibility/updater vẫn là công việc mở.
+
+- Byte check tại CI53296227387 bắt được metadata w8 ghi ngưỡng3/5 dù pruning
+  thực tế7/9. Sửa đúng theo diff CI, không đổi mô hình; CI53296461123 đã qua
+  strict asset comparison và đang chạy full gate.
+- Kiểm tra panel IME phát hiện vùng touch/insets vẫn dựa vào typing view đang GONE.
+  Đã tính theo frame công cụ, xử lý Back lần đầu đóng sửa/lần sau đóng panel,
+  đóng recorder khi tạo lại input view; có regression đo touch region thực sau layout.
+- CI 53296461123 tại 17d79e0 kết thúc đỏ ở latency gate: w4a32 news p95
+  1,373383ms so với baseline 0,325881ms. Build/test/lint và byte comparison đã qua;
+  không có APK được promote từ lượt này. Giữ nguyên giới hạn 20%, quality và size gate.
+- CI 53299254875 tại 5318f5a: 379 tests, chỉ hai regression mới về vùng chạm
+  panel và tái tạo input view thất bại. Bản sửa vô hiệu hóa cả callback chèn của
+  panel đã đóng bằng generation riêng, không thay InputConnection hoặc đường paste.
+- Đang kiểm tra heap top-k cho dự đoán tiếng Việt: không sắp xếp cả 20.000 từ
+  mỗi lần lấy vài gợi ý; giữ posterior, thứ tự khi bằng điểm, học và từ đã chặn.
+  Chỉ nhận hiệu quả sau phép đo và full gate ở Actions của commit mới.

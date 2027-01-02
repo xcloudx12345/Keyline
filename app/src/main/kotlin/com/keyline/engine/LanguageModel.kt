@@ -4,6 +4,7 @@ import java.io.BufferedReader
 import java.io.Reader
 import java.io.Writer
 import java.text.Normalizer
+import java.util.PriorityQueue
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
@@ -257,15 +258,29 @@ class LanguageModel(
     fun predict(prev: String?, k: Int): List<String> {
         if (k <= 0) return emptyList()
         val context = context(prev)
-        val seen = context.seen.entries.sortedByDescending { it.value }
-            .filterNot { isBlocked(it.key) }.map { it.key }
-        if (!vietnamese) return seen.take(k).map { words[it] }
-        // Offer useful common syllables for an unseen context too; forgotten words stay excluded.
-        val candidates = seen + (0 until size).asSequence().filterNot(::isBlocked)
-            .filter { it !in context.seen }.sortedByDescending { logP0[it] }
-            .take(k).toList()
-        return candidates.distinct().sortedByDescending { context.seen[it] ?: (logP0[it] + context.rest) }
-            .take(k).map { words[it] }
+        if (!vietnamese) return context.seen.entries.sortedByDescending { it.value }
+            .filterNot { isBlocked(it.key) }.take(k).map { words[it.key] }
+        // Keep only the requested choices, rather than allocating and sorting the
+        // entire vocabulary on every key. Ties retain the previous encounter order:
+        // observed followers first, then unseen words in dictionary order.
+        data class Choice(val word: Int, val score: Double, val order: Int)
+        val worstFirst = compareBy<Choice> { it.score }.thenByDescending { it.order }
+        val best = PriorityQueue(worstFirst)
+        var order = 0
+        fun offer(word: Int, score: Double) {
+            val at = order++
+            if (isBlocked(word)) return
+            if (best.size < k) best.add(Choice(word, score, at))
+            else if (score > best.peek().score) {
+                best.poll()
+                best.add(Choice(word, score, at))
+            }
+        }
+        for ((word, score) in context.seen) offer(word, score)
+        for (word in 0 until size) {
+            if (word !in context.seen) offer(word, logP0[word] + context.rest)
+        }
+        return best.sortedWith(worstFirst.reversed()).map { words[it.word] }
     }
 
     /**
