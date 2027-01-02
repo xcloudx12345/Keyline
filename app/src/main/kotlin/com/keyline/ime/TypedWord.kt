@@ -148,9 +148,19 @@ internal fun nextCase(text: String): String {
 /** [text] with the first letter of each word in capitals: after anything but a letter, digit or apostrophe. */
 private fun capitalizeWords(text: String): String = buildString(text.length) {
     var start = true
-    for (c in text) {
-        append(if (start) c.titlecaseChar() else c)
-        start = !(c.isLetterOrDigit() || c == '\'' || c == '’')
+    var at = 0
+    val locale = Locale.getDefault()
+    while (at < text.length) {
+        val point = text.codePointAt(at)
+        val character = String(Character.toChars(point))
+        append(if (!start) character else if (Character.charCount(point) == 2) {
+            String(Character.toChars(Character.toTitleCase(point)))
+        } else character.replaceFirstChar { it.titlecase(locale) })
+        val kind = Character.getType(point)
+        val mark = kind == Character.NON_SPACING_MARK.toInt() || kind == Character.COMBINING_SPACING_MARK.toInt() ||
+            kind == Character.ENCLOSING_MARK.toInt()
+        if (!mark) start = !(Character.isLetterOrDigit(point) || point == '\''.code || point == '’'.code)
+        at += Character.charCount(point)
     }
 }
 
@@ -173,16 +183,20 @@ internal fun previousWordsIn(s: String): String? {
  * second after the first.
  */
 internal fun learnWords(words: LanguageModel, text: String, prev: String?): Boolean {
-    if (' ' !in text) return words.learn(withoutPossessive(text, words::contains), prev)
-    val first = text.substringBefore(' ')
-    val a = words.learn(first, prev)
-    val b = words.learn(text.substringAfter(' '), first)
-    return a || b
+    var before = prev
+    var learned = false
+    for (word in text.split(' ').filter { it.isNotEmpty() }) {
+        learned = words.learn(withoutPossessive(word, words::contains), before, allowNew = false) || learned
+        before = word
+    }
+    return learned
 }
 
 /** Takes back [learnWords]. */
 internal fun unlearnWords(words: LanguageModel, text: String, prev: String?) {
-    val first = text.substringBefore(' ')
-    words.unlearn(withoutPossessive(first, words::contains), prev)
-    if (' ' in text) words.unlearn(text.substringAfter(' '), first)
+    var before = prev
+    for (word in text.split(' ').filter { it.isNotEmpty() }) {
+        words.unlearn(withoutPossessive(word, words::contains), before)
+        before = word
+    }
 }

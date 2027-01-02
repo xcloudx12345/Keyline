@@ -23,6 +23,7 @@ class ShiftKeysTest {
     @Before
     fun start() {
         kb = RunningKeyboard()
+        Prefs.setAutoCapitalize(kb.app, true)
     }
 
     private fun assertTypes(keys: String, want: String, type: Int = TEXT, full: Boolean = true) {

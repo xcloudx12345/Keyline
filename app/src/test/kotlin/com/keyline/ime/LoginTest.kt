@@ -92,7 +92,8 @@ class LoginTest {
         assertTrue(shown())
         assertEquals(view.barHeight, entriesBar.top)
         assertEquals(view.barHeight, entriesBar.height)
-        assertEquals(WIDTH, entriesBar.width)
+        // Keep the full layout's hide control reachable beside inline autofill entries.
+        assertEquals(WIDTH - Look(kb.app).sizes.barKey.toInt(), entriesBar.width)
     }
 
     @Test

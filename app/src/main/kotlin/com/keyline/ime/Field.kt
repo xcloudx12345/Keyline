@@ -30,6 +30,10 @@ internal class Field(info: EditorInfo) {
     /** Passwords, web addresses and email: typed as is, punctuation without spaces, no emoji. */
     val exact = isPassword || isAddress || isEmail
 
+    /** z2term commits into a PTY and clears its editable after every commit. */
+    val isTerminal = isText && !exact && (info.packageName == "com.zerotoship.z2term" ||
+        info.privateImeOptions?.split(',')?.any { it.trim() == "com.zerotoship.z2term.terminal" } == true)
+
     /**
      * The app asked for nothing to be remembered (an incognito tab, which sets
      * the no-personalized-learning flag), or it's a password: nothing from this
@@ -39,7 +43,7 @@ internal class Field(info: EditorInfo) {
     val incognito = isPassword || info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
 
     /** Addresses aren't prose: learning them would only clutter the dictionary. */
-    val learning = !exact && !incognito
+    val learning = !exact && !incognito && !isTerminal
 
     /**
      * Whether autocorrect suits it: prose, not addresses, passwords, filters or
@@ -51,6 +55,10 @@ internal class Field(info: EditorInfo) {
         // Web text boxes say whether they want it.
         (variation != InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT ||
             inputType and InputType.TYPE_TEXT_FLAG_AUTO_CORRECT != 0)
+
+    /** Explicit gesture entry and suggestions do not imply automatic command correction. */
+    val allowsGlide = suitsAutocorrect || isTerminal
+    val allowsPredictions = suitsAutocorrect || isTerminal && !incognito
 
     /**
      * The number pad for numbers, phones and dates; the full keyboard for web

@@ -9,6 +9,8 @@ internal class ColorFade {
     /** Calls [step] with how far along it is, the last time with 1. Replaces a fade under way. */
     fun start(step: (Float) -> Unit) {
         animator?.cancel()
+        animator = null
+        if (!ValueAnimator.areAnimatorsEnabled()) { step(1f); return }
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = FADE_MS
             addUpdateListener { step(it.animatedValue as Float) }

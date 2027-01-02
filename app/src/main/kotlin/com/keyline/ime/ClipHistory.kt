@@ -3,7 +3,6 @@ package com.keyline.ime
 import android.content.Context
 import java.io.File
 import java.io.IOException
-import kotlin.math.abs
 
 /**
  * Text copied lately, newest first, as other keyboards keep it: an item lasts an
@@ -13,7 +12,11 @@ import kotlin.math.abs
  * Callers leave out what shouldn't be kept: copies marked sensitive, and copies
  * made in a password field or incognito.
  */
-internal class ClipHistory(private val file: File) {
+internal class ClipHistory(
+    private val file: File,
+    private val retention: () -> ClipRetention = { ClipRetention.HOUR },
+    private val capacity: () -> Int = { MAX_ITEMS },
+) {
     class Item(
         val text: String,
         val time: Long,
@@ -58,7 +61,12 @@ internal class ClipHistory(private val file: File) {
     }
 
     /** When the next unpinned item expires, or null if none will. */
-    fun nextExpiry(): Long? = items.filter { !it.pinned }.minOfOrNull { it.time }?.plus(LIFETIME_MS)
+    fun nextExpiry(): Long? {
+        val duration = retention().millis ?: return null
+        return items.filter { !it.pinned }.minOfOrNull { it.time }?.let {
+            if (it > Long.MAX_VALUE - duration) Long.MAX_VALUE else it + duration
+        }
+    }
 
     /** The newest item, or null. */
     fun latest(now: Long): Item? = items(now).firstOrNull()
@@ -71,8 +79,6 @@ internal class ClipHistory(private val file: File) {
         items.removeAll { it.text == text }
         items.add(0, Item(text, now, pinned)) // not hidden: copied again, it is offered again
         prune(now)
-        var unpinned = 0
-        items.removeAll { !it.pinned && ++unpinned > MAX_ITEMS }
     }
 
     fun setPinned(item: Item, pinned: Boolean) {
@@ -81,6 +87,13 @@ internal class ClipHistory(private val file: File) {
 
     fun remove(item: Item) {
         items.remove(item)
+    }
+
+    /** Returns how many were removed; callers persist and refresh their views. */
+    fun clear(keepPinned: Boolean): Int {
+        val before = items.size
+        items.removeAll { !keepPinned || !it.pinned }
+        return before - items.size
     }
 
     val pinned: List<Item>
@@ -96,7 +109,18 @@ internal class ClipHistory(private val file: File) {
     }
 
     /** Drops what has expired, or is dated over an hour ahead (the clock was changed). Returns whether any was. */
-    private fun prune(now: Long): Boolean = items.removeAll { !it.pinned && abs(now - it.time) > LIFETIME_MS }
+    private fun prune(now: Long): Boolean {
+        val duration = retention().millis
+        var unpinned = 0
+        val limit = capacity().coerceIn(1, 100)
+        return items.removeAll { item ->
+            !item.pinned && (
+                // An implausible future timestamp cannot keep ordinary data indefinitely.
+                item.time > now && item.time - now > LIFETIME_MS ||
+                    duration != null && now > item.time && now - item.time > duration ||
+                    ++unpinned > limit)
+        }
+    }
 
     /** Writes the history out; quietly keeps the old file if it can't. */
     fun save() {
@@ -128,11 +152,14 @@ internal class ClipHistory(private val file: File) {
         private var instance: ClipHistory? = null
 
         /** The app's one history, shared by the keyboard and the settings screen; main thread only. */
-        fun get(c: Context): ClipHistory = instance ?: load(c.noBackupFilesDir).also { instance = it }
+        fun get(c: Context): ClipHistory = instance ?: load(c.noBackupFilesDir,
+            retention = { Prefs.clipRetention(c) }, capacity = { Prefs.clipCapacity(c).count }).also { instance = it }
 
         /** The history in [dir], as saved there, less (here and there) what has expired since. */
-        fun load(dir: File, now: Long = System.currentTimeMillis()): ClipHistory {
-            val h = ClipHistory(File(dir, "clips.txt"))
+        fun load(dir: File, now: Long = System.currentTimeMillis(),
+                 retention: () -> ClipRetention = { ClipRetention.HOUR },
+                 capacity: () -> Int = { MAX_ITEMS }): ClipHistory {
+            val h = ClipHistory(File(dir, "clips.txt"), retention, capacity)
             if (h.file.exists()) {
                 try {
                     h.file.forEachLine { line ->

@@ -34,7 +34,7 @@ Keyboard, Typing, Backup, Gestures and About.
 
 Compact mode hides the bottom row. Shift moves to the top left, backspace and
 enter to the top right, and space is a swipe. With the enter swipe on, the enter
-key goes too.
+key goes too. Hold Shift for the Clipboard / Settings menu.
 
 ## The full keyboard
 
@@ -43,8 +43,9 @@ key goes too.
 - An apostrophe carries the word on: "don't" and "dog's" are typed as one word.
 - Shift is for the next letter, mid-word too. Tap it twice for caps lock. A word
   with capitals inside, like McDonald, is never autocorrected.
-- The strip's swipes work here too, from any key: left deletes a word, right is
-  a space, and up-right is enter if that is on.
+- Horizontal swipes starting on letter keys never add a space or delete a word.
+  With Glide typing enabled, they type a word when you lift. Swipes from control
+  keys and on the symbol and number keyboards keep their usual behavior.
 - Hold a letter for its accents, or some symbols for their relatives ($ for € £ ¥,
   - for – —). Words typed with accents are learned like any others.
 - The number row is off by default. Without it, the top row's letters show their
@@ -55,6 +56,10 @@ key goes too.
 
 Web address, email and password fields open on the full keyboard, with / or @
 next to space where it helps. Number, phone and date fields open on a number pad.
+
+Automatic sentence capitals are off by default. Enable **Automatic capitals**
+under Typing to restore them; Shift and caps lock work either way. Tap the gear
+for Settings, or hold it for the clipboard. In compact, hold Shift for both tools.
 
 ### Autocorrect
 
@@ -97,7 +102,7 @@ than short ones. Tap what you typed to keep it: it is learned, and left alone af
 
 - Straight after a word, the bar offers `, . ? ! :`, which go before the space.
 - Two spaces end a sentence. Tapping `?` or `!` then swaps out the period.
-- After a word and a space, the bar shows likely next words.
+- After a word and a space, including a completed glide, the bar shows likely next words first. Three slots keep the main choices readable; scroll for alternatives and punctuation.
 - Backspace straight after a word brings its taps back, to choose again.
 - Hold a suggestion to forget it. It isn't suggested again until you write it out.
 - Words with an emoji (pizza, love, dog) offer it in the bar. Tapping it types the

@@ -20,6 +20,7 @@ class SelectionCaseTest {
     @Before
     fun start() {
         kb = RunningKeyboard()
+        Prefs.setAutoCapitalize(kb.app, true)
     }
 
     private fun select(field: RunningKeyboard.Field, start: Int, end: Int) {
@@ -89,5 +90,24 @@ class SelectionCaseTest {
         view.dispatchTouchEvent(up)
         kb.synced(field)
         assertEquals("One Two", field.toString())
+    }
+
+    @Test fun unicodeCasePreservesCombiningMarksAndSupplementaryLetters() {
+        assertEquals("E\u0301cole Việt", nextCase("e\u0301cole việt"))
+        assertEquals("𐐀𐐩 Abc", nextCase("𐐨𐐩 abc"))
+        assertEquals("𐐀𐐁 ABC", nextCase("𐐀𐐩 Abc"))
+        assertEquals("Sseta", nextCase("ßeta"))
+    }
+
+    @Test fun reversedSelectionKeepsItsDirectionWhenCaseExpands() {
+        val field = kb.field(TEXT)
+        field.text.append("straße 👩‍💻")
+        select(field, 6, 0)
+        shift(field)
+        assertEquals("Straße 👩‍💻", field.toString())
+        assertEquals(6 to 0, selection(field))
+        shift(field)
+        assertEquals("STRASSE 👩‍💻", field.toString())
+        assertEquals(7 to 0, selection(field))
     }
 }

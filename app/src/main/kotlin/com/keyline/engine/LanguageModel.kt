@@ -4,6 +4,7 @@ import java.io.BufferedReader
 import java.io.Reader
 import java.io.Writer
 import java.text.Normalizer
+import java.util.PriorityQueue
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
@@ -56,6 +57,10 @@ class LanguageModel(
     /** The words the user has written: the only ones whose prior changes as they write. */
     private val written = HashSet<Int>()
 
+    /** Unknown Vietnamese entries from older versions need the user's approval. */
+    private val review = HashSet<Int>()
+    private val approved = HashSet<Int>()
+
     private val index = HashMap<String, Int>()
 
     /** Every word by its lower-case form, so "london" finds "London". */
@@ -104,7 +109,7 @@ class LanguageModel(
      * Whether this word is not to be suggested: the user has forgotten it, or it isn't
      * in the dictionary and all they wrote of it was taken back ([unlearn]).
      */
-    fun isBlocked(i: Int): Boolean = blocked[i] || (userCount[i] == 0 && baseP[i] == 0.0)
+    fun isBlocked(i: Int): Boolean = blocked[i] || i in review || (userCount[i] == 0 && baseP[i] == 0.0)
 
     /** Whether [w] is a word, in any case, that the user hasn't forgotten. */
     fun knows(w: String): Boolean = find(w).let { it >= 0 && !isBlocked(it) }
@@ -198,7 +203,8 @@ class LanguageModel(
         val base = if (baseBigramMu > 0) basePairs[p] ?: basePairs[find(plain(words[p], layout))] else null
         val first = if (vietnamese) contextWord(prev?.substringBeforeLast(' ', "")) else -1
         val triple = baseTriples[first to p]
-        val user = bigrams[p]
+        // Retain quarantined history for review without using it as probability mass.
+        val user = bigrams[p]?.filterKeys { !isBlocked(it) }?.takeIf { it.isNotEmpty() }
         if (base == null && user == null && triple == null) return NO_CONTEXT
 
         // Level 1: corpus pairs over P0.
@@ -235,7 +241,7 @@ class LanguageModel(
             for ((w, q) in p1) seen[w] = ln(q)
             return Context(seen, ln(rest1))
         }
-        val denom = bigramTotals.getValue(p) + BIGRAM_MU
+        val denom = user.values.sumOf { it.toDouble() } + BIGRAM_MU
         for ((w, q) in p1) seen[w] = ln(((user[w] ?: 0) + BIGRAM_MU * q) / denom)
         for ((w, c) in user) {
             if (w in seen) continue
@@ -252,21 +258,59 @@ class LanguageModel(
     fun predict(prev: String?, k: Int): List<String> {
         if (k <= 0) return emptyList()
         val context = context(prev)
-        val seen = context.seen.entries.sortedByDescending { it.value }
-            .filterNot { isBlocked(it.key) }.map { it.key }
-        if (!vietnamese) return seen.take(k).map { words[it] }
-        // Offer useful common syllables for an unseen context too; forgotten words stay excluded.
-        val candidates = seen + (0 until size).asSequence().filterNot(::isBlocked)
-            .filter { it !in context.seen }.sortedByDescending { logP0[it] }
-            .take(k).toList()
-        return candidates.distinct().sortedByDescending { context.seen[it] ?: (logP0[it] + context.rest) }
-            .take(k).map { words[it] }
+        if (!vietnamese) return context.seen.entries.sortedByDescending { it.value }
+            .filterNot { isBlocked(it.key) }.take(k).map { words[it.key] }
+        // Keep only the requested choices, rather than allocating and sorting the
+        // entire vocabulary on every key. Ties retain the previous encounter order:
+        // observed followers first, then unseen words in dictionary order.
+        data class Choice(val word: Int, val score: Double, val order: Int)
+        val worstFirst = compareBy<Choice> { it.score }.thenByDescending { it.order }
+        val best = PriorityQueue(worstFirst)
+        var order = 0
+        fun offer(word: Int, score: Double) {
+            val at = order++
+            if (isBlocked(word)) return
+            if (best.size < k) best.add(Choice(word, score, at))
+            else if (score > best.peek().score) {
+                best.poll()
+                best.add(Choice(word, score, at))
+            }
+        }
+        for ((word, score) in context.seen) offer(word, score)
+        for (word in 0 until size) {
+            if (word !in context.seen) offer(word, logP0[word] + context.rest)
+        }
+        return best.sortedWith(worstFirst.reversed()).map { words[it.word] }
+    }
+
+    /**
+     * Next-word choices plus short continuations attested together in the training corpus.
+     * Keep the top two single words; a well-supported phrase gets the third slot.
+     * This does not chain independent predictions into an unobserved phrase.
+     */
+    fun predictWithPhrases(prev: String?, k: Int): List<String> {
+        val single = predict(prev, k)
+        if (!vietnamese || k < 3) return single
+        val before = contextWord(prev)
+        if (before < 0) return single
+        fun phrase(first: String): String? {
+            val row = baseTriples[before to find(first)] ?: return null
+            val best = row.next.indices.filter { !isBlocked(row.next[it]) }.maxByOrNull { row.count[it] }
+                ?: return null
+            return if (row.count[best] < MIN_PHRASE_COUNT || row.count[best].toDouble() / row.total < MIN_PHRASE_SHARE) null
+            else "$first ${words[row.next[best]]}"
+        }
+        val leading = single.take(2).mapNotNull(::phrase).distinct()
+        // A phrase extending the third choice must not hide that single-word choice.
+        val third = single.drop(2).take(1)
+        return (single.take(2) + leading + third + third.mapNotNull(::phrase) + single.drop(3)).take(k)
     }
 
     /** The final syllable for learning; the optional earlier syllable is only decoding context. */
     private fun contextWord(prev: String?): Int {
         val word = if (vietnamese) prev?.substringAfterLast(' ') else prev
         val exact = find(word)
+        if (exact in review) return -1
         if (exact >= 0 || !vietnamese || word.isNullOrEmpty()) return exact
         // Text pasted or typed with autocorrect off can still supply unaccented context.
         return accented[plain(word, layout).lowercase()]?.filterNot(::isBlocked)
@@ -369,6 +413,20 @@ class LanguageModel(
     fun addedWords(): List<Pair<String, Int>> =
         written.filter { baseP[it] == 0.0 && !isBlocked(it) }.map { words[it] to userCount[it] }
 
+    /** Legacy entries remain visible for approval or removal, never for prediction. */
+    fun reviewWords(): List<Pair<String, Int>> =
+        review.filter { userCount[it] > 0 && !blocked[it] }.map { words[it] to userCount[it] }
+
+    /** Adds one word deliberately, preserving the spelling supplied in Your words. */
+    fun addWord(word: String): Boolean {
+        val normalized = nfc(word)
+        if (normalized.isEmpty() || normalized.length > 48 || !normalized.first().isLetter() || !normalized.last().isLetter() ||
+            normalized.any { !it.isLetter() && it != '\'' && it != '’' } || keyOf(normalized, layout) == null) return false
+        if (!learn(normalized, null)) return false
+        setForm(normalized)
+        return true
+    }
+
     /** The dictionary's words that the user has forgotten. */
     fun forgottenWords(): List<String> = (0 until size).filter { blocked[it] && baseP[it] > 0.0 }.map { words[it] }
 
@@ -408,9 +466,11 @@ class LanguageModel(
     fun forget(word: String): Boolean {
         val i = find(canonical(word))
         if (i < 0) return false
-        userTotal -= userCount[i]
+        if (i !in review) userTotal -= userCount[i]
         userCount[i] = 0
         blocked[i] = true
+        review.remove(i)
+        approved.remove(i)
         bigrams.remove(i)
         bigramTotals.remove(i)
         val rows = bigrams.entries.iterator()
@@ -428,13 +488,18 @@ class LanguageModel(
 
     /**
      * Records that the user wrote [word] after [prev] (which may be null). Unknown
-     * words are added to the vocabulary. Returns false if the word has no letters
-     * and was ignored.
+     * words require [allowNew] in Vietnamese: automatic typing passes false,
+     * deliberate additions pass true. Returns whether anything was learned.
      */
-    fun learn(word: String, prev: String?): Boolean {
+    fun learn(word: String, prev: String?, allowNew: Boolean = true): Boolean {
         val w = canonical(word)
         if (keyOf(w, layout) == null) return false
+        val existing = index[w]
+        if (vietnamese && !allowNew && (existing == null ||
+                baseP[existing] == 0.0 && existing !in approved)) return false
         val i = index[w] ?: add(w, 0.0)
+        if (review.remove(i)) userTotal += userCount[i]
+        if (vietnamese && baseP[i] == 0.0) approved += i
         written += i
         blocked[i] = false // written on purpose: no longer forgotten
         userCount[i]++
@@ -446,9 +511,9 @@ class LanguageModel(
     }
 
     /** Takes back one [learn] call, for when the user undoes a commit. */
-    fun unlearn(word: String, prev: String?) {
+    fun unlearn(word: String, prev: String?): Boolean {
         val i = find(canonical(word))
-        if (i < 0 || userCount[i] == 0) return
+        if (i < 0 || i in review || userCount[i] == 0) return false
         userCount[i]--
         userTotal--
         val p = contextWord(prev)
@@ -461,6 +526,7 @@ class LanguageModel(
             }
         }
         recomputeWritten()
+        return true
     }
 
     private fun addPair(prev: Int, next: Int, n: Int) {
@@ -489,6 +555,8 @@ class LanguageModel(
         blocked.fill(false)
         userTotal = 0
         written.clear()
+        review.clear()
+        approved.clear()
         bigrams.clear()
         bigramTotals.clear()
         recompute()
@@ -496,12 +564,13 @@ class LanguageModel(
 
     /**
      * Writes the user's counts: "u TAB word TAB n" and "b TAB prev TAB word TAB n"
-     * lines, "x TAB word" for each forgotten word, and "c TAB Word" for each word
+     * lines, "a TAB word" for an approved personal word, "x TAB word" for each forgotten word, and "c TAB Word" for each word
      * the user gave capitals (after the counts, which may add the word).
      */
     fun writeUserData(out: Writer) {
         for (i in 0 until size) {
             if (userCount[i] > 0) out.write("u\t${words[i]}\t${userCount[i]}\n")
+            if (i in approved && userCount[i] > 0) out.write("a\t${words[i]}\n")
             if (blocked[i]) out.write("x\t${words[i]}\n")
         }
         for (i in formerForm.keys) out.write("c\t${words[i]}\n")
@@ -513,6 +582,7 @@ class LanguageModel(
     /** Reads what [writeUserData] wrote, skipping damaged lines. */
     fun readUserData(input: Reader) {
         BufferedReader(input).forEachLine { readUserLine(it.split('\t')) }
+        userTotal = written.filter { it !in review }.sumOf { userCount[it].toLong() }
         recompute()
     }
 
@@ -523,11 +593,19 @@ class LanguageModel(
                 if (i >= 0) blocked[i] = true
             }
             p.size == 2 && p[0] == "c" -> setForm(p[1])
+            p.size == 2 && p[0] == "a" -> {
+                val i = find(p[1])
+                if (i >= 0) {
+                    approved += i
+                    review.remove(i)
+                }
+            }
             p.size == 3 && p[0] == "u" -> {
                 val n = p[2].toIntOrNull() ?: return
                 if (n <= 0 || keyOf(p[1], layout) == null) return
                 val w = canonical(p[1])
                 val i = index[w] ?: add(w, 0.0)
+                if (vietnamese && baseP[i] == 0.0 && i !in approved) review += i
                 written += i
                 userCount[i] += n
                 userTotal += n
@@ -578,7 +656,8 @@ class LanguageModel(
     }
 
     private fun recompute(i: Int) {
-        val p = (1 - USER_WEIGHT) * baseP[i] + userCount[i] * (USER_WEIGHT / (userTotal + USER_PSEUDO_COUNT))
+        val count = if (i in review) 0 else userCount[i]
+        val p = (1 - USER_WEIGHT) * baseP[i] + count * (USER_WEIGHT / (userTotal + USER_PSEUDO_COUNT))
         logP0[i] = ln(max(p, MIN_P)).toFloat()
     }
 
@@ -587,6 +666,8 @@ class LanguageModel(
         private const val USER_PSEUDO_COUNT = 200.0
         private const val BIGRAM_MU = 3.0
         private const val TRIGRAM_MU = 5.0
+        private const val MIN_PHRASE_COUNT = 8
+        private const val MIN_PHRASE_SHARE = 0.6
 
         private fun nfc(w: String): String = Normalizer.normalize(w, Normalizer.Form.NFC)
 

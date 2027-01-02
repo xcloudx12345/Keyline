@@ -22,6 +22,7 @@ class ShortcutTypingTest {
     @Before
     fun start() {
         kb = RunningKeyboard()
+        Prefs.setAutoCapitalize(kb.app, true)
         kb.forgetLearning()
         shortcuts = Shortcuts.get(kb.app)
         val list = listOf(

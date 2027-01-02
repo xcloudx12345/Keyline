@@ -30,7 +30,7 @@ The idea comes from Minuum, a one-line keyboard from the 2010s.
 - Swipes for space, deleting words, enter, numbers and the full keyboard
 - A full QWERTY keyboard one swipe away, with autocorrect, symbols, accents and
   cursor control
-- Next-word suggestions, and learning from the words you use and how you aim
+- Centered best-word suggestions, and learning from the words you use and how you aim
 - Text shortcuts, such as "omw" for "on my way"
 - Emoji with search and skin tones
 - Clipboard history with pinned items, and an option to take tracking out of links
@@ -39,7 +39,8 @@ The idea comes from Minuum, a one-line keyboard from the 2010s.
   and nothing is learned in password fields or incognito tabs
 - English, Spanish and Vietnamese, each with its own learned words
 - Vietnamese tone restoration, syllable predictions with two-syllable context, and full accent pickers
-- Optional Vietnamese Telex/VNI input and experimental one-word glide typing on the full keyboard
+- Vietnamese personal words require explicit addition; older unknown entries wait for review
+- Optional Vietnamese Telex/VNI input and experimental one-word glide typing on the full keyboard and both strip layouts
 - Export and import, to move to another phone
 
 [Using Keyline](docs/using-keyline.md) covers every gesture and setting.

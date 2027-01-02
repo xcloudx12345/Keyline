@@ -29,6 +29,7 @@ internal class TypingActivity : Screen() {
                     Prefs.setVietnameseInput(context, it)
                 })
                 addView(toggle(R.string.setup_autocorrect, R.string.setup_autocorrect_sub, Prefs::autocorrect, Prefs::setAutocorrect))
+                addView(toggle(R.string.setup_auto_capitalize, R.string.setup_auto_capitalize_sub, Prefs::autoCapitalize, Prefs::setAutoCapitalize))
                 addView(link(R.string.shortcuts, R.string.setup_shortcuts_sub) { open(ShortcutsActivity::class.java) })
                 addView(link(R.string.words, R.string.setup_words_sub) { open(WordsActivity::class.java) })
                 addView(toggle(R.string.setup_clean_links, R.string.setup_clean_links_sub, Prefs::cleanLinks, Prefs::setCleanLinks))

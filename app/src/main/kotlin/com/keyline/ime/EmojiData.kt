@@ -12,13 +12,18 @@ import java.io.IOException
 internal class EmojiData private constructor() {
     private val groups = ArrayList<Array<String>>()
     private val recent = ArrayList<String>()
+    private data class Usage(val count: Int, val last: Long)
+    private val usage = HashMap<String, Usage>()
 
     /** Number of tabs: recent plus the groups. */
     fun tabs(): Int = 1 + groups.size
 
     /** The emoji on a tab, in the chosen skin tone; tab 0 is recent, as typed. */
     fun items(c: Context, tab: Int): Array<String> {
-        if (tab == 0) return recent.toTypedArray()
+        if (tab == 0) {
+            if (Prefs.emojiOrder(c) == EmojiOrder.RECENT) return recent.toTypedArray()
+            return (frequent() + recent).distinct().take(MAX_RECENT).toTypedArray()
+        }
         val tones = EmojiTones.get(c)
         val group = groups[tab - 1]
         return Array(group.size) { tones.toned(group[it]) }
@@ -26,18 +31,41 @@ internal class EmojiData private constructor() {
 
     /** Puts [e] first in recent, and saves the list. */
     fun use(c: Context, e: String) {
+        if (e.isEmpty() || e.length > 32 || e.any { it.isWhitespace() }) return
         // One entry per emoji, in the tone last used.
-        EmojiTones.get(c).forms(e)?.forEach { recent.remove(it) }
+        val forms = EmojiTones.get(c).forms(e).orEmpty().toSet() + e
+        val count = forms.sumOf { usage.remove(it)?.count?.toLong() ?: 0L }
+        usage[e] = Usage((count + 1L).coerceAtMost(1_000_000).toInt(), System.currentTimeMillis())
+        forms.forEach { recent.remove(it) }
         recent.remove(e)
         recent.add(0, e)
         while (recent.size > MAX_RECENT) recent.removeAt(recent.lastIndex)
-        Prefs.setRecentEmoji(c, recent.joinToString(" "))
+        val kept = frequent().take(MAX_USAGE).toSet()
+        usage.keys.retainAll(kept)
+        val saved = usage.toSortedMap().entries.joinToString("\n") { (emoji, use) ->
+            "$emoji\t${use.count}\t${use.last}"
+        }
+        Prefs.setEmojiState(c, recent.joinToString(" "), saved)
     }
+
+    private fun frequent(): List<String> = usage.keys.sortedWith(
+        compareByDescending<String> { usage.getValue(it).count }
+            .thenByDescending { usage.getValue(it).last }
+            .thenBy { recent.indexOf(it).takeIf { i -> i >= 0 } ?: Int.MAX_VALUE }
+            .thenBy { it })
 
     /** Takes the recent emoji as saved, after a backup has replaced them. */
     fun reloadRecent(c: Context) {
         recent.clear()
-        Prefs.recentEmoji(c).split(' ').filterTo(recent) { it.isNotEmpty() }
+        Prefs.recentEmoji(c).split(' ').filter { it.isNotEmpty() }.take(MAX_RECENT).toCollection(recent)
+        usage.clear()
+        for (line in Prefs.emojiUsage(c).take(32_768).lineSequence().take(MAX_USAGE)) {
+            val fields = line.split('\t')
+            if (fields.size != 3 || fields[0].isEmpty() || fields[0].length > 32 || fields[0].any { it.isWhitespace() }) continue
+            val count = fields[1].toIntOrNull()?.takeIf { it in 1..1_000_000 } ?: continue
+            val last = fields[2].toLongOrNull()?.takeIf { it >= 0 } ?: continue
+            usage[fields[0]] = Usage(count, last)
+        }
     }
 
     /** For search: an emoji, and the words of its name and its keywords. */
@@ -121,6 +149,7 @@ internal class EmojiData private constructor() {
         /** Unicode's groups, each a tab after recent. */
         private const val GROUPS = 9
         private const val MAX_RECENT = 36
+        private const val MAX_USAGE = 100
         private const val MAX_RESULTS = 160
         private val WHITESPACE = Regex("\\s+")
 

@@ -16,6 +16,10 @@ internal class KeyIcons(private val pen: Pen) {
 
     private fun dp(v: Float) = pen.dp(v)
 
+    fun hide(c: Canvas, x: Float, y: Float) {
+        line(c, x - dp(7f), y - dp(3f), x, y + dp(4f), x + dp(7f), y - dp(3f))
+    }
+
     /** Draws lines through points, given as x, y, x, y… */
     private fun line(c: Canvas, vararg points: Float) {
         path.reset()

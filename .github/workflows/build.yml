@@ -29,11 +29,32 @@ jobs:
       - name: Test the Vietnamese data builder
         run: python3 -m unittest discover -s tools -p 'test_build_vietnamese.py' -v
       - name: Prepare pinned Vietnamese language data
-        run: python3 tools/build_vietnamese.py --download
+        run: python3 tools/build_vietnamese.py --download --corpus-experiment
       - name: Verify reproducible data
         run: python3 tools/build_vietnamese.py --check
+      - name: Compare the selected recipe with committed assets
+        run: git diff --exit-code -- app/src/main/assets/vi/
       - name: Build, test, lint and measure Vietnamese predictions
         run: ./gradlew --no-daemon assembleDebug assembleRelease test lintDebug vietnameseBenchmark
+      - name: Enforce the selected corpus quality, latency and size gates
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path('build/reports/vietnamese/corpus-matrix.json').read_text())
+          selected = report['variants']['w4a32']
+          assert selected['eligible'], selected
+          for name in ('words.txt', 'bigrams.txt', 'trigrams.txt', 'ends.txt'):
+              assert (Path('app/src/main/assets/vi') / name).read_bytes() == (Path('build/vietnamese/experiments/w4a32') / name).read_bytes(), name
+          assert sum(p.stat().st_size for p in Path('app/src/main/assets/vi').iterdir() if p.is_file()) <= 2_500_000
+          PY
+      - name: Verify APK identity and signing
+        run: |
+          mkdir -p build/reports/apk
+          keyline_build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$keyline_build_tools/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk | tee build/reports/apk/signing.txt
+          "$keyline_build_tools/aapt2" dump badging app/build/outputs/apk/debug/app-debug.apk | tee build/reports/apk/identity.txt
+          sha256sum app/build/outputs/apk/debug/app-debug.apk | tee build/reports/apk/SHA256SUMS
       - name: Publish measurement in the run summary
         if: always()
         run: |
@@ -41,6 +62,12 @@ jobs:
             echo '### Vietnamese prediction measurement' >> "$GITHUB_STEP_SUMMARY"
             echo '```json' >> "$GITHUB_STEP_SUMMARY"
             cat build/reports/vietnamese/benchmark.json >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if test -f build/reports/vietnamese/corpus-matrix.json; then
+            echo '### Corpus comparison (same runner, news/chat)' >> "$GITHUB_STEP_SUMMARY"
+            echo '```json' >> "$GITHUB_STEP_SUMMARY"
+            cat build/reports/vietnamese/corpus-matrix.json >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Keep installable debug APK
@@ -64,12 +91,17 @@ jobs:
           path: |
             app/build/reports
             build/reports/vietnamese
+            build/reports/apk
+            build/vietnamese/experiments/sources.json
 
-  # Only this trusted push job receives a write token; PR builds have read access.
+  # Only this exact same-repository branch receives a data-persistence write token.
   # The generated files have already passed the build and tests above.
   persist-language-data:
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/glide-vietnamese-input' && github.repository == 'xcloudx12345/Keyline'
+    if: >-
+      github.repository == 'xcloudx12345/Keyline' &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/feat/glide-vietnamese-input') ||
+       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/keyline-suggestions-glide-polish'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -77,12 +109,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/download-artifact@v8
         with:
           name: vietnamese-language-data
           path: app/src/main/assets/vi/
       - name: Commit the tested language pack for offline source builds
+        env:
+          KEYLINE_DATA_BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
           git add app/src/main/assets/vi/
           if git diff --cached --quiet; then
@@ -91,4 +125,4 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m "data: bundle reproducible Vietnamese prediction assets"
-          git push origin HEAD:refs/heads/feat/glide-vietnamese-input
+          git push origin "HEAD:refs/heads/$KEYLINE_DATA_BRANCH"

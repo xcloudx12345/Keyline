@@ -56,8 +56,6 @@ internal class KeyLayout(private val sizes: Sizes) {
             add(Action.ENTER, null, right, 0f, right + key, sizes.bar, flat = false)
         }
         add(Action.DELETE, null, w - key, 0f, w.toFloat(), sizes.bar, flat = false)
-        right -= key
-        add(Action.SETTINGS, null, right, 0f, right + key, sizes.bar, flat = false)
         return right
     }
 
@@ -65,6 +63,13 @@ internal class KeyLayout(private val sizes: Sizes) {
     fun addFull(w: Int, rows: List<String>, alt: String?) {
         val bottom = addLetterRows(w, rows, sizes.bar, shift = true)
         addFullBottomRow(w, bottom + gap, alt, ".")
+    }
+
+    /** Full layout only: a separate hide action beside the suggestion bar. */
+    fun addHide(w: Int): Float {
+        val left = w - sizes.barKey
+        add(Action.HIDE, null, left, 0f, w.toFloat(), sizes.bar)
+        return left
     }
 
     /**
@@ -154,12 +159,12 @@ internal class KeyLayout(private val sizes: Sizes) {
     private fun addFullBottomRow(w: Int, y: Float, alt: String?, end: String) = addBottomRow(
         w, y,
         listOfNotNull(
-            Cell(1.5f, Action.MODE),
+            Cell(if (alt == null) 2.1f else 1.5f, Action.MODE),
             alt?.let { Cell(text = it) },
-            Cell(1f, Action.EMOJI),
-            Cell(1f, Action.SETTINGS),
-            // With no comma, space takes its room, and the row balances (?123 ☺ | . ⏎).
+            Cell(if (alt == null) 1.4f else 1f, Action.EMOJI),
+            // Both sides total 3.5 units, so the visible key and its target share the center.
             Cell(if (alt == null) 5f else 4f, Action.SPACE),
+            Cell(1f, Action.SETTINGS),
             Cell(text = end),
             Cell(1.5f, Action.ENTER),
         ),

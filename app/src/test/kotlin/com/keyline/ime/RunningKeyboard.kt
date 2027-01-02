@@ -15,6 +15,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedText
+import android.view.inputmethod.ExtractedTextRequest
 import java.time.Duration
 import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
@@ -42,6 +44,15 @@ internal class RunningKeyboard {
         val actions = mutableListOf<Int>()
 
         override fun getEditable() = text
+
+        override fun getExtractedText(request: ExtractedTextRequest?, flags: Int) = ExtractedText().apply {
+            text = this@Field.text.toString()
+            startOffset = 0
+            partialStartOffset = -1
+            partialEndOffset = -1
+            selectionStart = Selection.getSelectionStart(this@Field.text)
+            selectionEnd = Selection.getSelectionEnd(this@Field.text)
+        }
 
         override fun sendKeyEvent(event: KeyEvent): Boolean {
             if (event.action != KeyEvent.ACTION_DOWN) return true
