@@ -58,7 +58,7 @@ Tệp sinh ra trong `app/src/main/assets/vi/` được phát hành theo **CC BY-
   Lê Hồng Phương, Nguyễn Thị Minh Huyền. CC BY-SA 4.0. Chỉ tập train được dùng
   cho bigram/trigram; dev dùng đánh giá và loại câu trùng train; test để nguyên.
 - Các câu hội thoại mới trong `tools/data/vi_conversation.txt` được viết cho bản
-  tích hợp này, CC BY-SA 4.0. Trọng số 32 bổ sung miền hội thoại cho corpus tin tức.
+  tích hợp này, CC BY-SA 4.0. Recipe cũ dùng trọng số 32; recipe w4 dùng 8 cùng Tatoeba4/ALT1/UD1.
 
 Biến đổi: chuẩn hóa NFC, chuyển chữ thường, tách theo khoảng trắng, bỏ ký tự
 ngoài bảng chữ cái hỗ trợ, ngắt ngữ cảnh ở số/dấu câu, gộp tần suất, giữ tối đa
@@ -90,3 +90,33 @@ Báo cáo số đo nằm trong Run summary và `build/reports/vietnamese/benchma
 Corpus đánh giá là tin tức, không đại diện đầy đủ cho chat. FrequencyWords là dữ
 liệu subtitle có sẵn nên không bảo đảm mọi câu chưa từng xuất hiện ở pretraining.
 Độ trễ runner GitHub không phải độ trễ điện thoại; đây chưa phải benchmark trên máy thật.
+
+## Corpus w4: lựa chọn có số đo
+
+CI 53271879603 so sánh cùng tiến trình trên 2.000 âm tiết đủ điều kiện mỗi miền,
+2.359 câu Tatoeba giữ riêng và 1.120 câu tin tức UD giữ riêng. Trước train,
+chuẩn hóa/deduplicate giữa nguồn và loại mọi câu thuộc hai tập đánh giá.
+
+| Chỉ số | Baseline | w4 |
+| --- | ---: | ---: |
+| Tin tức next-top3 | 14,35% | 19,80% |
+| Hội thoại next-top3 | 19,75% | 45,75% |
+| Tin tức khôi phục dấu top1 | 72,15% | 75,65% |
+| Hội thoại khôi phục dấu top1 | 83,25% | 90,85% |
+| Tin tức/hội thoại p95 trên CI (ms) | 0,440060 / 0,447079 | 0,460613 / 0,448861 |
+| Dữ liệu mô hình (byte, chưa kèm giấy phép) | 395.128 | 2.050.354 |
+
+Pipeline mặc định chọn w4; --recipe baseline tái tạo recipe cũ.
+Từ vựng và tần suất unigram giữ nguyên. Tatoeba v2023-04-12 (cộng đồng Tatoeba,
+qua OPUS, CC BY2.0FR) và ALT v20191206 (Asian Language Treebank/Wikinews,
+qua OPUS, CC BY4.0) có URL/hash nén ghim trong script và sources.json.
+Không dùng bản mới thay thế ngầm. ALT là Wikinews, không phải Wikipedia.
+Biến đổi bổ sung: lọc URL/email/nhiễu, giới hạn2–30 âm tiết, split bằng SHA256
+modulo10, ngưỡng bigram3/trigram5 và tăng ngưỡng nếu chạm trần2,5MB.
+Language pack kèm CORPUS-ATTRIBUTION.md và liên kết giấy phép của các nguồn.
+
+Các số trên đo recipe thử nghiệm; chỉ nhận asset đóng gói hoàn thành khi CI
+xác nhận đúng w4, toàn bộ test xanh, ghi asset vào nhánh và kiểm tra lại HEAD
+với so sánh byte giữa file đã commit và dữ liệu tái tạo. Tatoeba là câu dịch,
+không thay thế hội thoại điện thoại thực; từ vựng pretrained vẫn có thể overlap.
+Chưa có kết luận ngang chất lượng Gboard/Laban hay độ trễ trên điện thoại.

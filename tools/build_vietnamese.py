@@ -165,6 +165,7 @@ def corpus_experiments(cache, download, source, conversation, base_words):
     corpora = prepare_corpora(source['train.conllu'], conversation, source['dev.conllu'],
                              texts['tatoeba-v2023-04-12-vi.txt.gz'], texts['alt-v20191206-vi.txt.gz'])
     root = ROOT / 'build/vietnamese'
+    root.mkdir(parents=True, exist_ok=True)
     for domain in ('news', 'chat'):
         (root / f'held_out_{domain}.txt').write_text('\n'.join(corpora[f'held_out_{domain}']) + '\n', encoding='utf-8')
     metadata = {'sources': {name: {'url': url, 'sha256': checksum, 'license': license_name}
@@ -183,14 +184,29 @@ def corpus_experiments(cache, download, source, conversation, base_words):
     baseline_dir.mkdir(parents=True, exist_ok=True)
     for name, text in baseline.items():
         (baseline_dir / name).write_text(text, encoding='utf-8')
+    variants = {'baseline': baseline}
     for weight in (2, 4, 8):
         generated, policy = build_extended(base_words, corpora, weight)
+        variants[f'w{weight}'] = generated
         out = root / 'experiments' / f'w{weight}'
         out.mkdir(parents=True, exist_ok=True)
         for name, text in generated.items():
             (out / name).write_text(text, encoding='utf-8')
         metadata['variants'][f'w{weight}'] = dict(policy, model_bytes=sum(len(t.encode()) for t in generated.values()))
     (root / 'experiments/sources.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2, sort_keys=True) + '\n', encoding='utf-8')
+    return variants, metadata
+
+
+def select_model(baseline, variants, recipe):
+    """Promote only measured models, preserving the pinned vocabulary and caller state."""
+    if recipe not in ('baseline', 'w4'):
+        raise ValueError(f'Unapproved corpus recipe: {recipe}')
+    selected = dict(baseline if recipe == 'baseline' else variants[recipe])
+    if selected['words.txt'] != baseline['words.txt']:
+        raise ValueError('A corpus recipe must preserve the fixed vocabulary')
+    if sum(len(text.encode('utf-8')) for text in selected.values()) > MAX_PACKAGE_BYTES - 100_000:
+        raise ValueError('Selected model exceeds its package budget')
+    return selected
 
 
 def nfc(text):
@@ -303,17 +319,40 @@ def main():
     parser.add_argument("--download", action="store_true")
     parser.add_argument("--check", action="store_true")
     parser.add_argument('--corpus-experiment', action='store_true', help='Prepare isolated corpus variants; do not promote them to app assets')
+    parser.add_argument('--recipe', choices=('baseline', 'w4'), default='w4', help='Measured corpus recipe bundled in the app')
     parser.add_argument("--cache", type=Path, default=ROOT / "build/vietnamese/sources")
     args = parser.parse_args()
     source = read_sources(args.cache, args.download)
     conversation = (ROOT / "tools/data/vi_conversation.txt").read_text(encoding="utf-8")
     generated, train = build(source["frequency.txt"], source["train.conllu"], conversation)
+    metadata = None
+    if args.corpus_experiment or args.recipe != 'baseline':
+        variants, metadata = corpus_experiments(args.cache, args.download, source, conversation, generated['words.txt'])
+        generated = select_model(generated, variants, args.recipe)
     generated["LICENSE-CC-BY-SA-4.0.txt"] = source["LICENSE.txt"]
+    if args.recipe != 'baseline':
+        generated['CORPUS-ATTRIBUTION.md'] = (
+            '# Vietnamese corpus attribution\n\n'
+            'Keyline statistical language data, adapted under CC BY-SA 4.0.\n'
+            'Source sentences are not distributed in this package.\n\n'
+            '- Tatoeba community contributors, via OPUS Tatoeba v2023-04-12. '
+            'CC BY 2.0 FR: https://creativecommons.org/licenses/by/2.0/fr/\n'
+            '  Corpus: https://opus.nlpl.eu/Tatoeba.php ; original: https://tatoeba.org/\n'
+            '- Asian Language Treebank project contributors (ALT, Wikinews), via OPUS ALT v20191206. '
+            'CC BY 4.0: https://creativecommons.org/licenses/by/4.0/\n'
+            '  Corpus: https://opus.nlpl.eu/ALT.php ; original: https://www2.nict.go.jp/astrec-att/member/mutiyama/ALT/\n\n'
+            'Changes: NFC/lowercase, noise filtering, sentence deduplication, deterministic held-out split, '
+            'weighted syllable bigram/trigram counting and bounded follower lists. '
+            'Exact compressed-source URLs/checksums and weights are in sources.json. '
+            'FrequencyWords/OpenSubtitles and UD Vietnamese VTB attribution: see docs/vietnamese.md in the Keyline source.\n'
+        )
     generated["sources.json"] = json.dumps({
         "license": "CC-BY-SA-4.0",
         "sources": {name: {"url": url, "git_blob": blob} for name, (url, blob) in SOURCES.items()},
         "training_sentences": len(train),
-        "conversation_weight": 32,
+        "conversation_weight": 8 if args.recipe == 'w4' else 32,
+        "recipe": args.recipe,
+        "corpus": metadata if args.recipe != 'baseline' else None,
         "token_unit": "space-separated syllable; punctuation breaks context",
         "note": "Development sentences are used only for evaluation. FrequencyWords is pretrained subtitle data.",
     }, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
@@ -334,8 +373,6 @@ def main():
     heldout_path = ROOT / "build/vietnamese/held_out.txt"
     heldout_path.parent.mkdir(parents=True, exist_ok=True)
     heldout_path.write_text("\n".join(heldout) + "\n", encoding="utf-8")
-    if args.corpus_experiment:
-        corpus_experiments(args.cache, args.download, source, conversation, generated['words.txt'])
     print(json.dumps({"vocabulary": len(generated["words.txt"].splitlines()),
                       "bigrams": len(generated["bigrams.txt"].splitlines()),
                       "trigrams": len(generated["trigrams.txt"].splitlines()),

@@ -5,6 +5,22 @@ from build_vietnamese import build, segments, nfc
 
 
 class VietnameseDataTest(unittest.TestCase):
+    def test_promotion_preserves_vocabulary_and_does_not_mutate_baseline(self):
+        baseline = {'words.txt': 'tôi\t100\n', 'bigrams.txt': 'old', 'trigrams.txt': '', 'ends.txt': ''}
+        selected = dict(baseline, **{'bigrams.txt': 'measured'})
+        result = pipeline.select_model(baseline, {'w4': selected}, 'w4')
+        self.assertEqual('measured', result['bigrams.txt'])
+        self.assertEqual('old', baseline['bigrams.txt'])
+        result['bigrams.txt'] = 'other'
+        self.assertEqual('measured', selected['bigrams.txt'])
+
+    def test_promotion_rejects_unmeasured_recipe_and_vocabulary_changes(self):
+        baseline = {'words.txt': 'tôi\t100\n'}
+        with self.assertRaises(ValueError):
+            pipeline.select_model(baseline, {}, 'w8')
+        with self.assertRaises(ValueError):
+            pipeline.select_model(baseline, {'w4': {'words.txt': 'changed'}}, 'w4')
+
     def prepare(self, **kwargs):
         fn = getattr(pipeline, 'prepare_corpora', None)
         self.assertIsNotNone(fn, 'Corpus preparation must separate evaluation before training')

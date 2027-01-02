@@ -119,7 +119,7 @@ fun main() {
     val report = """
         {
           "variants": {$variants},
-          "limits": "Tatoeba evaluation is translated conversational text, not real phone chat. Vocabulary remains pretrained and can overlap evaluation. No parity or device latency claim. Metrics compare recipes in this process; app assets are unchanged."
+          "limits": "Tatoeba evaluation is translated conversational text, not real phone chat. Vocabulary remains pretrained and can overlap evaluation. No parity or device latency claim. Recipes are compared in the same process; the app bundles the selected w4 recipe."
         }
     """.trimIndent() + "\n"
     File(output, "corpus-matrix.json").writeText(report)

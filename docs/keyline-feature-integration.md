@@ -119,3 +119,12 @@ Những nút AI/voice trong preview chỉ minh họa vị trí, chưa phải tí
   trường riêng tư, editor switch, undo và terminal. Chưa xác nhận xanh trước Actions.
 - Khả năng nhận giọng thực và sửa bằng bàn phím mềm trong panel IME cần kiểm tra
   trên thiết bị; chưa tuyên bố tương đương toàn bộ trải nghiệm Gboard.
+
+- CI 53293056920 tại 628ac8ed: build debug/release, lint và benchmark xanh;
+  HTML xác nhận368 tests,0 lỗi,0 skip. Có16 test giọng nói mới (draft/controller/IME).
+  APK tải từ artifact18463474390, SHA256
+  b5685ff715bac8066246b80ab2de142a6ae7706ebd88e9e2f2775e303a1e4d61.
+  Đây là bằng chứng mô phỏng tích hợp, chưa phải thu âm trên thiết bị.
+- Đang chọn corpus w4 đã đo cho bản cài; thêm kiểm tra asset trùng recipe,
+  gate chất lượng/độ trễ/dung lượng, chữ ký APK và bước commit dữ liệu đã qua CI.
+  Chưa dùng lượt xanh trước thay đổi để xác nhận corpus mới đã đóng gói.
