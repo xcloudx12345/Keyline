@@ -39,8 +39,8 @@ kiểm tra chữ ký vào sản phẩm. Ngôn ngữ phản hồi và trải nghi
 | Voice | Mới, engine/permission | Partial/final không nhân đôi; dấu câu; sửa lời; hủy/dừng/ẩn/rotate đúng |
 | AI writing | Mới, backend chính thức | Proofread, Professional/Casual/Concise/Emotive; preview trước thay |
 | Dịch | Mới | Dịch văn bản chọn/đang soạn; chọn đích; giữ vùng thay hợp lệ |
-| Undo/redo | Có backspace undo và deleted-word undo | Lịch sử hữu hạn, thu hồi học, không thay editor/cursor khác |
-| Toolbar/toolbox | Mới theo mockup, không chiếm strip | Truy cập nhóm tính năng; có thể sắp xếp; trạng thái engine rõ |
+| Undo/redo | Đã qua 9 test trong CI 53264202609; chờ full gate | Lịch sử hữu hạn, thu hồi học, không thay editor/cursor khác |
+| Toolbar/toolbox | Có menu giữ phím cho clipboard/undo/redo/settings, các nhóm khác còn mở | Truy cập nhóm tính năng; có thể sắp xếp; trạng thái engine rõ |
 | Ẩn/thu gọn | Đang thêm | Full có nút; strip/compact vuốt xuống trên gợi ý, không đụng vuốt số |
 | Theme/AMOLED/Monet | Đã có nền tảng; mở rộng palette/shape | Giữ phong cách Keyline, tương phản tốt, preview trực tiếp |
 | Rung/popup/animation | Đã có nền tảng | Đúng thiết lập, hỗ trợ tắt animation; không ép rung |
@@ -90,6 +90,9 @@ Những nút AI/voice trong preview chỉ minh họa vị trí, chưa phải tí
   Chỉ áp dụng cho editor trả toàn bộ extracted text tối đa 16.384 ký tự; xóa lịch sử
   khi đổi editor, đóng bàn phím hoặc điều hướng. Không phát undo văn bản vào PTY,
   không giữ lịch sử ở trường mật khẩu/incognito. Chưa nhận là hoàn tất trước full CI.
+- CI 53264202609 tại 32b05efb: 352 tests, 9 test lịch sử chỉnh sửa đều qua;
+  chỉ 2 test menu mới đỏ đúng vì menu chưa có. Đã thêm các mục clipboard,
+  undo, redo và settings vào giữ bánh răng / giữ Shift của compact; chờ full gate.
 
 ## Open questions
 

@@ -911,17 +911,9 @@ internal class KeylineView(context: Context) : View(context) {
                 backspace()
                 repeatDelete()
             }
-            Action.SETTINGS -> onHold(p, SWITCH_HOLD_MS) {
-                p.canceled = true
-                openClips()
-            }
+            Action.SETTINGS -> onHold(p, SWITCH_HOLD_MS) { openTools(p, key) }
             Action.SHIFT -> if (compact && base == Base.STRIP && panel == Panel.NONE && !symbols) {
-                onHold(p, SWITCH_HOLD_MS) {
-                    popups.open(Popups.Kind.KEY, p, listOf(context.getString(R.string.keyboard_clipboard), context.getString(R.string.keyboard_settings)),
-                        0, key.rect, pen.dp(110)) {
-                        if (it == 0) openClips() else listener?.onSettings()
-                    }
-                }
+                onHold(p, SWITCH_HOLD_MS) { openTools(p, key) }
             }
             // Held, the emoji key switches keyboards (as the globe does on Gboard).
             Action.EMOJI -> onHold(p, SWITCH_HOLD_MS) {
@@ -940,6 +932,20 @@ internal class KeylineView(context: Context) : View(context) {
                 }
             }
             else -> {}
+        }
+    }
+
+    /** Editing actions use the existing hold menu, leaving the one-row surface unchanged. */
+    private fun openTools(p: Pointer, key: Key) {
+        val labels = listOf(R.string.keyboard_clipboard, R.string.keyboard_undo, R.string.keyboard_redo, R.string.keyboard_settings)
+            .map(context::getString)
+        popups.open(Popups.Kind.TOOL, p, labels, 0, key.rect, pen.dp(100)) {
+            when (it) {
+                0 -> openClips()
+                1 -> listener?.onUndo()
+                2 -> listener?.onRedo()
+                3 -> listener?.onSettings()
+            }
         }
     }
 

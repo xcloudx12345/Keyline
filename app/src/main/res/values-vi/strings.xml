@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="keyboard_undo">Hoàn tác</string>
+    <string name="keyboard_redo">Làm lại</string>
     <string name="setup_tagline">Mọi chữ cái trên một dòng.</string>
     <string name="setup_ready">Sẵn sàng nhập</string>
     <string name="setup_ready_sub">Keyline đã bật và đang được dùng</string>

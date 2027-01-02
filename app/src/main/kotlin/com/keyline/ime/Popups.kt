@@ -32,7 +32,7 @@ internal class Popups(private val view: View, private val look: Look) {
     private var preview: Preview? = null
 
     /** What a row of choices is for. */
-    enum class Kind(val textSize: Int) { KEY(24), EMOJI(26), CLIP(16) }
+    enum class Kind(val textSize: Int) { KEY(24), EMOJI(26), CLIP(16), TOOL(14) }
 
     /**
      * A row of choices a finger holds open: a key's accents, an emoji's skin
@@ -174,7 +174,11 @@ internal class Popups(private val view: View, private val look: Look) {
         // The first choice over the anchor, the rest to its right, kept on screen.
         // Vietnamese can offer 18 vowel/tone variants. Wrap those into readable
         // rows; every choice must remain inside the keyboard width.
-        val columns = if (kind == Kind.KEY) min(items.size, max(1, ((view.width - pen.dp(12)) / pen.dp(36)).toInt())) else items.size
+        val columns = when (kind) {
+            Kind.KEY -> min(items.size, max(1, ((view.width - pen.dp(12)) / pen.dp(36)).toInt()))
+            Kind.TOOL -> min(items.size, max(1, ((view.width - pen.dp(12)) / pen.dp(88)).toInt()))
+            else -> items.size
+        }
         val fittedCell = min(cell, (view.width - pen.dp(12)) / columns)
         val rows = (items.size + columns - 1) / columns
         val singleTop = if (kind == Kind.KEY) top(anchor) else max(-band, anchor.top - pen.dp(4) - pen.dp(54))

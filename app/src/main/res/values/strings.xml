@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="keyboard_undo">Undo</string>
+    <string name="keyboard_redo">Redo</string>
     <string name="app_name">Keyline</string>
     <string name="subtype_en_us">English (US)</string>
     <string name="setup_tagline">Every letter on one line.</string>
