@@ -59,9 +59,9 @@
         }
       },
       "w8": {
-        "bigram_min": 3,
+        "bigram_min": 7,
         "model_bytes": 2000205,
-        "trigram_min": 5,
+        "trigram_min": 9,
         "weights": {
           "alt": 1,
           "authored": 8,
