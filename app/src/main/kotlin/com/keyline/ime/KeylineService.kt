@@ -220,7 +220,13 @@ class KeylineService :
                 if (isInputViewShown) refresh()
             }
             Prefs.HIDE_COMMA -> view.hideComma = Prefs.hideComma(this)
-            Prefs.RECENT_EMOJI -> view.reloadRecentEmoji()
+            Prefs.RECENT_EMOJI, Prefs.EMOJI_USAGE, Prefs.EMOJI_ORDER -> view.reloadRecentEmoji()
+            Prefs.CLIPBOARD_RETENTION, Prefs.CLIPBOARD_CAPACITY -> {
+                clipHistory.items(System.currentTimeMillis())
+                clipHistory.save()
+                scheduleClipCleanup()
+                view.reloadClips()
+            }
             // Once, if both change together (an import).
             Prefs.THEME, Prefs.ACCENT -> {
                 handler.removeCallbacks(recolorView)
@@ -365,6 +371,7 @@ class KeylineService :
         }
         shift = Shift.OFF
         autoCapitalize()
+        syncClipboardOnFocus()
         engine.whenReady(::refresh)
     }
 
@@ -514,7 +521,11 @@ class KeylineService :
      * once something else is on the clipboard, or nothing (a password manager
      * clearing it).
      */
-    private fun onClipChanged() {
+    private var lastClipboardToken: Pair<String, Long>? = null
+
+    private fun syncClipboardOnFocus() = onClipChanged(fromFocus = true)
+
+    private fun onClipChanged(fromFocus: Boolean = false) {
         var unreadable = false
         val clip = try {
             clipboard?.primaryClip
@@ -523,6 +534,19 @@ class KeylineService :
             null
         }
         val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+        if (!text.isNullOrBlank()) {
+            val token = text to (clip.description?.timestamp ?: 0L)
+            if (fromFocus) {
+                if (lastClipboardToken == token) return
+                // Opening the IME must not unhide old pasted/cleared items or restart their age.
+                val existing = clipHistory.items(System.currentTimeMillis()).firstOrNull { it.text == text }
+                if (existing != null && (existing.hidden || token.second <= existing.time)) {
+                    lastClipboardToken = token
+                    return
+                }
+            }
+            lastClipboardToken = token
+        } else if (!unreadable) lastClipboardToken = null
         // Cleared, or pictures and the like: nothing to offer, and the last copy no longer.
         if (text.isNullOrBlank()) {
             // What was copied is no longer on the clipboard: not brought back from the history either

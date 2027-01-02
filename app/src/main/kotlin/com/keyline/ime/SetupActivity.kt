@@ -34,6 +34,7 @@ internal class SetupActivity : Screen() {
                 addView(menu(Glyph.APPEARANCE, R.string.appearance, AppearanceActivity::class.java) { AppearanceActivity.summary(it) })
                 addView(menu(Glyph.KEYBOARD, R.string.keyboard, KeyboardActivity::class.java) { KeyboardActivity.summary(it) })
                 addView(menu(Glyph.TYPING, R.string.typing, TypingActivity::class.java) { TypingActivity.summary(it) })
+                addView(menu(Glyph.BACKUP, R.string.clipboard_settings, ClipboardActivity::class.java) { it.getString(R.string.clipboard_settings_sub) })
                 addView(menu(Glyph.BACKUP, R.string.backup, BackupActivity::class.java) { it.getString(R.string.backup_sub) })
             }, inset(top = 10))
             addView(group().apply {

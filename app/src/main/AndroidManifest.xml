@@ -40,6 +40,12 @@
             android:parentActivityName=".ime.SetupActivity" />
 
         <activity
+            android:name=".ime.ClipboardActivity"
+            android:exported="false"
+            android:label="@string/clipboard_settings"
+            android:parentActivityName=".ime.SetupActivity" />
+
+        <activity
             android:name=".ime.BackupActivity"
             android:exported="false"
             android:label="@string/backup"

@@ -151,4 +151,24 @@
     <string name="setup_auto_capitalize_sub">Viết hoa đầu câu khi ứng dụng yêu cầu; mặc định tắt</string>
     <string name="keyboard_clipboard">Bảng nhớ tạm</string>
     <string name="keyboard_settings">Cài đặt</string>
+    <string name="clipboard_settings">Clipboard và emoji</string>
+    <string name="clipboard_settings_sub">Thời hạn lưu, số mục và emoji thường dùng</string>
+    <string name="clipboard_retention">Giữ bản sao chưa ghim</string>
+    <string name="clipboard_capacity">Số bản sao gần đây</string>
+    <string name="clipboard_retention_note">Bản sao đã ghim được giữ đến khi xóa. Không lưu bản sao nhạy cảm hoặc trong chế độ ẩn danh. Ban đầu giữ một giờ; bạn có thể chọn lâu hơn.</string>
+    <string name="retention_hour">1 giờ</string>
+    <string name="retention_day">24 giờ</string>
+    <string name="retention_week">7 ngày</string>
+    <string name="retention_month">30 ngày</string>
+    <string name="retention_forever">Giữ lại</string>
+    <string name="capacity_thirty">30 mục</string>
+    <string name="capacity_hundred">100 mục</string>
+    <string name="emoji_order">Tab emoji đầu tiên</string>
+    <string name="emoji_recent">Gần đây</string>
+    <string name="emoji_frequent">Thường dùng</string>
+    <string name="clipboard_clear_unpinned">Xóa bản sao chưa ghim</string>
+    <string name="clipboard_clear_all">Xóa mọi bản sao</string>
+    <string name="clipboard_clear_unpinned_confirm">Xóa bản sao gần đây và giữ mục đã ghim?</string>
+    <string name="clipboard_clear_all_confirm">Xóa mọi bản sao đã lưu, kể cả mục đã ghim?</string>
+    <string name="clipboard_delete">Xóa</string>
 </resources>

@@ -23,12 +23,16 @@ internal object Prefs {
     private const val VIBRATION = "vibration"
     private const val SKIN_TONE = "skin_tone"
     const val RECENT_EMOJI = "recent_emoji"
+    const val EMOJI_ORDER = "emoji_order"
+    const val EMOJI_USAGE = "emoji_usage"
+    const val CLIPBOARD_RETENTION = "clipboard_retention"
+    const val CLIPBOARD_CAPACITY = "clipboard_capacity"
 
     /** The settings that are on or off. */
     private val SWITCHES = listOf(COMPACT, ENTER_GESTURE, SWIPE_GUIDE, NUMBER_ROW, AUTOCORRECT, AUTO_CAPITALIZE, HIDE_COMMA, CLEAN_LINKS, GLIDE)
 
     /** The ones that are one of several. */
-    private val CHOICES = listOf(THEME, ACCENT, HEIGHT, VIBRATION, LANGUAGE, VIETNAMESE_INPUT)
+    private val CHOICES = listOf(THEME, ACCENT, HEIGHT, VIBRATION, LANGUAGE, VIETNAMESE_INPUT, EMOJI_ORDER, CLIPBOARD_RETENTION, CLIPBOARD_CAPACITY)
 
     fun prefs(c: Context): SharedPreferences = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -122,10 +126,21 @@ internal object Prefs {
 
     fun setRecentEmoji(c: Context, list: String) = prefs(c).edit().putString(RECENT_EMOJI, list).apply()
 
+    fun clipRetention(c: Context): ClipRetention = choice(c, CLIPBOARD_RETENTION, ClipRetention.HOUR)
+    fun setClipRetention(c: Context, value: ClipRetention) = choose(c, CLIPBOARD_RETENTION, value)
+    fun clipCapacity(c: Context): ClipCapacity = choice(c, CLIPBOARD_CAPACITY, ClipCapacity.HUNDRED)
+    fun setClipCapacity(c: Context, value: ClipCapacity) = choose(c, CLIPBOARD_CAPACITY, value)
+    fun emojiOrder(c: Context): EmojiOrder = choice(c, EMOJI_ORDER, EmojiOrder.RECENT)
+    fun setEmojiOrder(c: Context, value: EmojiOrder) = choose(c, EMOJI_ORDER, value)
+    fun emojiUsage(c: Context): String = prefs(c).getString(EMOJI_USAGE, null).orEmpty()
+    fun setEmojiUsage(c: Context, value: String) = prefs(c).edit().putString(EMOJI_USAGE, value).apply()
+    fun setEmojiState(c: Context, recent: String, usage: String) = prefs(c).edit()
+        .putString(RECENT_EMOJI, recent).putString(EMOJI_USAGE, usage).apply()
+
     /** Every setting the user has changed, as text. */
     fun export(c: Context): Map<String, String> {
         val all = prefs(c).all
-        return (SWITCHES + CHOICES + SKIN_TONE + RECENT_EMOJI).filter { it in all }.associateWith { all[it].toString() }
+        return (SWITCHES + CHOICES + SKIN_TONE + RECENT_EMOJI + EMOJI_USAGE).filter { it in all }.associateWith { all[it].toString() }
     }
 
     /** Puts the settings as [export] gave them; any it doesn't have, or that make no sense, go to their defaults. */
@@ -140,6 +155,7 @@ internal object Prefs {
         val tone = saved[SKIN_TONE]?.toIntOrNull()
         if (tone in 0 until EmojiTones.TONES) edit.putInt(SKIN_TONE, tone!!) else edit.remove(SKIN_TONE)
         edit.putString(RECENT_EMOJI, saved[RECENT_EMOJI].orEmpty())
+        edit.putString(EMOJI_USAGE, saved[EMOJI_USAGE].orEmpty().take(32_768))
         edit.apply()
     }
 }

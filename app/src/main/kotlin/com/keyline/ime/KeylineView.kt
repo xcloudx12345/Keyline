@@ -637,6 +637,11 @@ internal class KeylineView(context: Context) : View(context) {
         listener?.onPaste(text)
     }
 
+    fun reloadClips() {
+        if (panel == Panel.CLIPBOARD) clips.open()
+        invalidate()
+    }
+
     private fun regionAt(x: Float, y: Float): Region = when {
         emoji.tabsArea.contains(x, y) -> Region.EMOJI_TABS
         emoji.gridArea.contains(x, y) -> Region.EMOJI_GRID

@@ -161,4 +161,24 @@
     <string name="setup_auto_capitalize_sub">Capitalize sentence starts when the app requests it; off by default</string>
     <string name="keyboard_clipboard">Clipboard</string>
     <string name="keyboard_settings">Settings</string>
+    <string name="clipboard_settings">Clipboard and emoji</string>
+    <string name="clipboard_settings_sub">Retention, capacity and frequently used emoji</string>
+    <string name="clipboard_retention">Keep unpinned copies for</string>
+    <string name="clipboard_capacity">Recent copies</string>
+    <string name="clipboard_retention_note">Pinned copies stay until removed. Sensitive and incognito copies are never saved. The initial retention stays at one hour; longer windows are your choice.</string>
+    <string name="retention_hour">1 hour</string>
+    <string name="retention_day">24 hours</string>
+    <string name="retention_week">7 days</string>
+    <string name="retention_month">30 days</string>
+    <string name="retention_forever">Keep</string>
+    <string name="capacity_thirty">30 items</string>
+    <string name="capacity_hundred">100 items</string>
+    <string name="emoji_order">First emoji tab</string>
+    <string name="emoji_recent">Recent</string>
+    <string name="emoji_frequent">Frequent</string>
+    <string name="clipboard_clear_unpinned">Clear unpinned copies</string>
+    <string name="clipboard_clear_all">Clear all copies</string>
+    <string name="clipboard_clear_unpinned_confirm">Remove recent copies and keep pinned items?</string>
+    <string name="clipboard_clear_all_confirm">Remove all saved copies, including pinned items?</string>
+    <string name="clipboard_delete">Delete</string>
 </resources>
