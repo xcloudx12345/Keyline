@@ -48,6 +48,82 @@ class KeylineService :
     private var field = Field(EditorInfo())
 
     private var terminalConnection: TerminalConnection? = null
+    private val editHistory = EditHistory()
+    private var historyConnection: InputConnection? = null
+    private var editing = false
+    private var editLearning: MutableList<EditHistory.Learning>? = null
+
+    private fun clearEditHistory() {
+        editHistory.clear()
+        historyConnection = null
+    }
+
+    /** One user action, with nested actions collected into the same transaction. */
+    private fun editStep(joinWord: Boolean, action: () -> Unit) {
+        if (editing) { action(); return }
+        val ic = currentInputConnection
+        if (ic == null || field.incognito || field.isTerminal) {
+            clearEditHistory()
+            action()
+            return
+        }
+        if (historyConnection !== ic) clearEditHistory()
+        historyConnection = ic
+        val before = EditHistory.State.read(ic)
+        editHistory.validate(before)
+        val learning = mutableListOf<EditHistory.Learning>()
+        editLearning = if (before != null) learning else null
+        editing = true
+        try { action() } finally {
+            editHistory.record(before, EditHistory.State.read(ic), joinWord, !typing.isEmpty, learning)
+            editing = false
+            editLearning = null
+        }
+    }
+
+    override fun onUndo(): Boolean = moveEditHistory(redo = false)
+    override fun onRedo(): Boolean = moveEditHistory(redo = true)
+
+    private fun moveEditHistory(redo: Boolean): Boolean {
+        val ic = currentInputConnection ?: return false
+        if (field.incognito || field.isTerminal || historyConnection !== ic) { clearEditHistory(); return false }
+        noteOwnEdit()
+        editing = true
+        val moved = try { editHistory.move(ic, redo) } finally { editing = false }
+        if (moved) {
+            resetWord()
+            accentsOpen = null
+            forgetLastEdit()
+            lastSpaceTime = 0L
+            engine.noteChange()
+            autoCapitalize()
+            refresh()
+        }
+        return moved
+    }
+
+    private fun learnTracked(words: LanguageModel, text: String, prev: String?): Boolean {
+        var before = prev
+        var learned = false
+        for (part in text.split(' ').filter { it.isNotEmpty() }) {
+            val word = withoutPossessive(part, words::contains)
+            if (words.learn(word, before, allowNew = false)) {
+                editLearning?.add(EditHistory.Learning(words, word, before, 1))
+                learned = true
+            }
+            before = part
+        }
+        return learned
+    }
+
+    private fun unlearnTracked(words: LanguageModel, text: String, prev: String?) {
+        var before = prev
+        for (part in text.split(' ').filter { it.isNotEmpty() }) {
+            val word = withoutPossessive(part, words::contains)
+            if (words.unlearn(word, before)) editLearning?.add(EditHistory.Learning(words, word, before, -1))
+            before = part
+        }
+    }
 
     /** Cache only our own terminal edits; the underlying key dispatch stays unchanged. */
     private val connection: InputConnection?
@@ -312,6 +388,7 @@ class KeylineService :
 
     override fun onStartInput(info: EditorInfo?, restarting: Boolean) {
         super.onStartInput(info, restarting)
+        clearEditHistory()
         terminalConnection = null
         // Entries may come before the keyboard shows, but never before this.
         if (restarting) return
@@ -321,6 +398,7 @@ class KeylineService :
 
     override fun onFinishInput() {
         super.onFinishInput()
+        clearEditHistory()
         terminalConnection = null
         logins.clear()
     }
@@ -355,6 +433,7 @@ class KeylineService :
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        clearEditHistory()
         terminalConnection = null
         resetWord()
         forgetLastEdit()
@@ -378,6 +457,7 @@ class KeylineService :
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        clearEditHistory()
         if (!typing.isEmpty) connection?.finishComposingText()
         resetWord()
         deleted = null
@@ -393,6 +473,7 @@ class KeylineService :
         handler.removeCallbacksAndMessages(null)
         engine.save()
         super.onDestroy()
+        clearEditHistory()
     }
 
     // ------------------------------------------------------------ the cursor
@@ -411,6 +492,9 @@ class KeylineService :
             terminalConnection?.clear()
             forgetLastEdit()
             if (typing.isEmpty) refresh()
+        }
+        if (!editing && SystemClock.uptimeMillis() - lastOwnEdit > OWN_EDIT_MS) {
+            editHistory.validate(historyConnection?.let { EditHistory.State.read(it) })
         }
         selStart = newSelStart
         selEnd = newSelEnd
@@ -482,6 +566,7 @@ class KeylineService :
      * being typed is kept as typed first.
      */
     override fun onCursor(dir: Int) {
+        clearEditHistory()
         val ic = connection ?: return
         noteOwnEdit() // not picking up words the cursor passes on its way
         if (!typing.isEmpty) {
@@ -622,7 +707,9 @@ class KeylineService :
     private fun asPasted(text: String) = if (Prefs.cleanLinks(this)) Links.clean(text) else text
 
     /** Pastes [text]: a word being typed is kept as it stands first. */
-    override fun onPaste(text: String) {
+    override fun onPaste(text: String) = editStep(joinWord = false) { editPaste(text) }
+
+    private fun editPaste(text: String) {
         val ic = connection ?: return
         noteOwnEdit()
         if (!typing.isEmpty) {
@@ -639,12 +726,16 @@ class KeylineService :
 
     // ---------------------------------------------------------------- typing
 
-    override fun onLetterTap(x: Float) {
+    override fun onLetterTap(x: Float) = editStep(joinWord = true) { editLetterTap(x) }
+
+    private fun editLetterTap(x: Float) {
         noteOwnEdit()
         addTap(Decoder.Tap.at(x))
     }
 
-    override fun onExactLetter(letter: Char) {
+    override fun onExactLetter(letter: Char) = editStep(joinWord = true) { editExactLetter(letter) }
+
+    private fun editExactLetter(letter: Char) {
         noteOwnEdit()
         val tap = Decoder.Tap.exactly(letter, layout) ?: return
         // After taps have a suggestion, a picked letter joins that word while the
@@ -689,7 +780,9 @@ class KeylineService :
      * digits that aren't part of a word in progress ("abc1d"), and if its case is
      * at odds with a word not typed on these keys, whose letters share one.
      */
-    override fun onKeyLetter(letter: Char) {
+    override fun onKeyLetter(letter: Char) = editStep(joinWord = true) { editKeyLetter(letter) }
+
+    private fun editKeyLetter(letter: Char) {
         noteOwnEdit()
         if (composeVietnamese(letter)) return
         // An accented letter is typed as if picked by holding its plain key.
@@ -744,6 +837,7 @@ class KeylineService :
     }
 
     override fun onHide() {
+        clearEditHistory()
         // Preserve exactly what is showing; hiding must not select a candidate or add a space.
         if (!typing.isEmpty) connection?.finishComposingText()
         resetWord()
@@ -752,7 +846,9 @@ class KeylineService :
         requestHideSelf(0)
     }
 
-    override fun onGlide(points: List<GlideDecoder.Point>, centers: Map<Char, GlideDecoder.Point>) {
+    override fun onGlide(points: List<GlideDecoder.Point>, centers: Map<Char, GlideDecoder.Point>) = editStep(joinWord = false) { editGlide(points, centers) }
+
+    private fun editGlide(points: List<GlideDecoder.Point>, centers: Map<Char, GlideDecoder.Point>) {
         if (!Prefs.glide(this) || !field.allowsGlide) return
         val model = engine.decoder?.languageModel ?: return
         if (glideModel !== model) {
@@ -787,7 +883,7 @@ class KeylineService :
         val ic = connection ?: return false
         if (ic.getTextBeforeCursor(commit.text.length, 0)?.toString() != commit.text) return false
         if (commit.learned) {
-            engine.decoder?.languageModel?.let { unlearnWords(it, commit.word, commit.typing.prev) }
+            engine.decoder?.languageModel?.let { unlearnTracked(it, commit.word, commit.typing.prev) }
             engine.noteChange()
         }
         ic.deleteSurroundingText(commit.text.length, 0)
@@ -854,7 +950,9 @@ class KeylineService :
         return !before.isNullOrEmpty() && (before[0].isLetterOrDigit() || before[0] == '\'')
     }
 
-    override fun onSpace() {
+    override fun onSpace() = editStep(joinWord = true) { editSpace() }
+
+    private fun editSpace() {
         noteOwnEdit()
         val ic = connection ?: return
         if (!typing.isEmpty) {
@@ -886,7 +984,9 @@ class KeylineService :
         getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
     }
 
-    override fun onText(text: String) {
+    override fun onText(text: String) = editStep(joinWord = true) { editText(text) }
+
+    private fun editText(text: String) {
         noteOwnEdit()
         val ic = connection ?: return
         if (text.singleOrNull()?.let(::composeVietnamese) == true) return
@@ -924,7 +1024,9 @@ class KeylineService :
         commitLiteral(text)
     }
 
-    override fun onEmoji(emoji: String) {
+    override fun onEmoji(emoji: String) = editStep(joinWord = false) { editEmoji(emoji) }
+
+    private fun editEmoji(emoji: String) {
         noteOwnEdit()
         if (connection == null) return
         // A word in progress is finished with a space first: "word 😀".
@@ -934,6 +1036,7 @@ class KeylineService :
     }
 
     override fun onEnter() {
+        clearEditHistory()
         noteOwnEdit()
         val ic = connection ?: return
         if (!typing.isEmpty) {
@@ -957,7 +1060,9 @@ class KeylineService :
 
     // ------------------------------------------------------------- deleting
 
-    override fun onBackspace() {
+    override fun onBackspace() = editStep(joinWord = true) { editBackspace() }
+
+    private fun editBackspace() {
         noteOwnEdit()
         val ic = connection ?: return
         if (!typing.isEmpty) {
@@ -1016,7 +1121,7 @@ class KeylineService :
         if (ic.getTextBeforeCursor(commit.text.length, 0)?.toString() != commit.text) return false
         ic.deleteSurroundingText(commit.text.length, 0)
         if (commit.learned) {
-            engine.decoder?.let { unlearnWords(it.languageModel, commit.word, commit.typing.prev) }
+            engine.decoder?.let { unlearnTracked(it.languageModel, commit.word, commit.typing.prev) }
             engine.noteChange() // taken back: saved like learning, or a save before would keep it
         }
         commit.replaced?.let { ic.commitText(it, 1) }
@@ -1035,7 +1140,9 @@ class KeylineService :
         return true
     }
 
-    override fun onDeleteWord() {
+    override fun onDeleteWord() = editStep(joinWord = false) { editDeleteWord() }
+
+    private fun editDeleteWord() {
         val earlier = deleted
         noteOwnEdit()
         val ic = connection ?: return
@@ -1091,7 +1198,9 @@ class KeylineService :
 
     // ---------------------------------------------------------------- shift
 
-    override fun onShift() {
+    override fun onShift() = editStep(joinWord = true) { editShift() }
+
+    private fun editShift() {
         if (typing.isEmpty && changeCaseOfSelection()) return
         val double = view?.isDoubleShiftTap() == true
         // Mid-word on the strip, shift cycles the case of that word: as typed, Capitalized,
@@ -1178,7 +1287,9 @@ class KeylineService :
 
     // ------------------------------------------------------- the suggestions
 
-    override fun onSuggestion(slot: Int) {
+    override fun onSuggestion(slot: Int) = editStep(joinWord = true) { editSuggestion(slot) }
+
+    private fun editSuggestion(slot: Int) {
         val undo = deleted?.takeIf { slot == 0 && pendingForget == null }
         val inPlace = undo != null && atDeleted()
         noteOwnEdit()
@@ -1476,8 +1587,8 @@ class KeylineService :
         ic.commitText(applyCase(better, commit.typing.shift) + after, 1)
         ic.endBatchEdit()
         if (commit.learned) {
-            unlearnWords(words, commit.word, commit.typing.prev)
-            learnWords(words, better, commit.typing.prev)
+            unlearnTracked(words, commit.word, commit.typing.prev)
+            learnTracked(words, better, commit.typing.prev)
             engine.noteChange()
         }
         return better
@@ -1493,7 +1604,7 @@ class KeylineService :
     /** Learns from the word being typed, accepted as [word]. Returns whether it was one to learn. */
     private fun learn(word: String): Boolean {
         val decoder = engine.decoder ?: return false
-        val learned = learnWords(decoder.languageModel, word, typing.prev)
+        val learned = learnTracked(decoder.languageModel, word, typing.prev)
         // A name capitalized by hand mid-sentence keeps its capital from now on.
         val name = withoutPossessive(word, decoder.languageModel::contains)
         if (learned && typing.capitalizedByUser && typing.shift == Shift.ONCE && ' ' !in name && name == name.lowercase()) {
@@ -1519,7 +1630,7 @@ class KeylineService :
         val words = engine.decoder?.languageModel
         var learned = false
         if (field.learning && words != null) {
-            learned = learnWords(words, word, prev)
+            learned = learnTracked(words, word, prev)
             engine.noteChange()
         }
         // Backspace straight after takes the whole word back out (no taps to reopen).

@@ -493,9 +493,9 @@ class LanguageModel(
     }
 
     /** Takes back one [learn] call, for when the user undoes a commit. */
-    fun unlearn(word: String, prev: String?) {
+    fun unlearn(word: String, prev: String?): Boolean {
         val i = find(canonical(word))
-        if (i < 0 || i in review || userCount[i] == 0) return
+        if (i < 0 || i in review || userCount[i] == 0) return false
         userCount[i]--
         userTotal--
         val p = contextWord(prev)
@@ -508,6 +508,7 @@ class LanguageModel(
             }
         }
         recomputeWritten()
+        return true
     }
 
     private fun addPair(prev: Int, next: Int, n: Int) {

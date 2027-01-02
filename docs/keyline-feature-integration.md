@@ -83,6 +83,13 @@ Những nút AI/voice trong preview chỉ minh họa vị trí, chưa phải tí
 - Thời hạn clipboard ban đầu vẫn1 giờ để giữ lựa chọn riêng tư hiện có; có đủ tùy chọn24h/7d/30d/giữ tới khi xóa.
 - Voice/AI/OCR/dịch/GIF, layout nâng cao, undo/redo nhiều bước, accessibility và updater
   **chưa hoàn thành**; không suy chúng đã chạy từ mockup hoặc từ cờ của repo tham khảo.
+- CI 53263271213 tại 49fdea75: 350 tests, ba lỗi clipboard đã qua; sáu lỗi
+  còn lại là các hành vi undo/redo mới chưa triển khai (đúng lượt đỏ trước thay đổi).
+- Đang thêm lịch sử chỉnh sửa tối đa 32 bước / 262.144 ký tự lưu trong RAM,
+  gộp composing thành từng từ, hoàn tác lượt học và khôi phục vùng chọn.
+  Chỉ áp dụng cho editor trả toàn bộ extracted text tối đa 16.384 ký tự; xóa lịch sử
+  khi đổi editor, đóng bàn phím hoặc điều hướng. Không phát undo văn bản vào PTY,
+  không giữ lịch sử ở trường mật khẩu/incognito. Chưa nhận là hoàn tất trước full CI.
 
 ## Open questions
 

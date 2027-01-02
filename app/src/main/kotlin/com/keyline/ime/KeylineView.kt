@@ -119,6 +119,9 @@ internal class KeylineView(context: Context) : View(context) {
 
         fun onHide()
 
+        fun onUndo(): Boolean
+        fun onRedo(): Boolean
+
         fun onGlide(points: List<GlideDecoder.Point>, centers: Map<Char, GlideDecoder.Point>)
     }
 
