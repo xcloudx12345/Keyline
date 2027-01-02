@@ -141,3 +141,14 @@ Những nút AI/voice trong preview chỉ minh họa vị trí, chưa phải tí
   được thêm; có regression model nhỏ độc lập. Giữ nguyên expectation hiện có.
 - Đang kiểm tra đổi case theo codepoint/combining mark, vùng chọn ngược và ký tự
   mở rộng (ß→Ss/SS); tắt transition/theme fade khi hệ thống tắt animator.
+
+- CI53295260974 tại10909509:377 tests,0 lỗi/skip; build/lint, corpus gate,
+  so sánh model đóng gói và chữ ký APK đều qua. Actions đã commit dữ liệu tại
+  cdb5ffff. w4a32: news/chat next-top3 19,55%/45,60%, accent top1 75,60%/90,85%,
+  p95 CI 0,361547/0,355127ms; model2.050.697byte. Không suy ra độ trễ điện thoại.
+- Sửa lỗi nhãn provenance do biến vòng lặp bị che (ends.txt thay tên variant),
+  thêm test offline cho đủ bốn recipe và bật so sánh asset đã commit vô điều kiện.
+  File model giữ nguyên; lần CI tiếp theo xác nhận byte tái tạo ở HEAD cuối.
+- Voice, draft keyboard, Unicode case và reduced motion đã qua CI mô phỏng;
+  microphone/provider và cảm giác thao tác trên điện thoại chưa được xác nhận.
+  Các nhóm AI/OCR/media/layout/accessibility/updater vẫn là công việc mở.

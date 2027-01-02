@@ -25,7 +25,29 @@
       "ud": 1385
     },
     "variants": {
-      "ends.txt": {
+      "w2": {
+        "bigram_min": 3,
+        "model_bytes": 1797758,
+        "trigram_min": 5,
+        "weights": {
+          "alt": 1,
+          "authored": 8,
+          "tatoeba": 2,
+          "ud": 1
+        }
+      },
+      "w4": {
+        "bigram_min": 3,
+        "model_bytes": 2050354,
+        "trigram_min": 5,
+        "weights": {
+          "alt": 1,
+          "authored": 8,
+          "tatoeba": 4,
+          "ud": 1
+        }
+      },
+      "w4a32": {
         "bigram_min": 3,
         "model_bytes": 2050697,
         "trigram_min": 5,
@@ -33,6 +55,17 @@
           "alt": 1,
           "authored": 32,
           "tatoeba": 4,
+          "ud": 1
+        }
+      },
+      "w8": {
+        "bigram_min": 3,
+        "model_bytes": 2000205,
+        "trigram_min": 5,
+        "weights": {
+          "alt": 1,
+          "authored": 8,
+          "tatoeba": 8,
           "ud": 1
         }
       }

@@ -1,10 +1,36 @@
 """Data pipeline invariants, independent of network and Android."""
 import unittest
+from unittest import mock
+import tempfile
+from pathlib import Path
+import gzip
+import hashlib
 import build_vietnamese as pipeline
 from build_vietnamese import build, segments, nfc
 
 
 class VietnameseDataTest(unittest.TestCase):
+    def test_experiment_provenance_keeps_each_recipe_name_and_policy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cache = root / 'cache'
+            cache.mkdir()
+            sources = {}
+            for name in pipeline.CORPUS_SOURCES:
+                data = gzip.compress('Tôi đang học.\nXin chào bạn.\n'.encode(), mtime=0)
+                (cache / name).write_bytes(data)
+                sources[name] = ('unused-in-this-offline-fixture', hashlib.sha256(data).hexdigest(), 'fixture')
+            source = {'frequency.txt': 'tôi 100\nđang 100\nhọc 100\nxin 100\nchào 100\nbạn 100\n',
+                      'train.conllu': '# text = Tôi đang học.\n', 'dev.conllu': ''}
+            words, _ = build(source['frequency.txt'], source['train.conllu'], 'Xin chào bạn.')
+            with mock.patch.object(pipeline, 'ROOT', root), mock.patch.object(pipeline, 'CORPUS_SOURCES', sources):
+                variants, metadata = pipeline.corpus_experiments(cache, False, source, 'Xin chào bạn.', words['words.txt'])
+            self.assertEqual({'w2', 'w4', 'w8', 'w4a32'}, set(metadata['variants']))
+            for name, policy in metadata['variants'].items():
+                self.assertEqual(sum(len(t.encode()) for t in variants[name].values()), policy['model_bytes'])
+                self.assertEqual(32 if name == 'w4a32' else 8, policy['weights']['authored'])
+                self.assertEqual(4 if name == 'w4a32' else int(name[1:]), policy['weights']['tatoeba'])
+
     def test_promotion_preserves_vocabulary_and_does_not_mutate_baseline(self):
         baseline = {'words.txt': 'tôi\t100\n', 'bigrams.txt': 'old', 'trigrams.txt': '', 'ends.txt': ''}
         selected = dict(baseline, **{'bigrams.txt': 'measured'})

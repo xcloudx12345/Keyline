@@ -127,3 +127,8 @@ composing “tiếp” chỉ hiện một cụm “tiếp tục”. Không sửa
 hồi quy. Candidate mới w4a32 giữ Tatoeba4/ALT1/UD1, tăng authored lên32,
 và được so sánh trong cùng ma trận. Chỉ promote khi toàn bộ regression và gate
 cùng qua. Composing có tối đa hai cụm tiếp diễn có thật, giữ Space chọn từ đang gõ.
+
+Promotion w4a32 qua CI53295260974:377 tests không lỗi/skip, top3 news/chat
+19,55%/45,60%, khôi phục dấu75,60%/90,85%; p95 trên CI0,361547/0,355127ms.
+Model2.050.697byte và đủ giấy phép dưới trần2,5MB. Dữ liệu đã commit trong nhánh;
+workflow yêu cầu byte tái tạo trùng hoàn toàn file đã commit trước khi build.

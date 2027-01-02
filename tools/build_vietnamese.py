@@ -190,8 +190,8 @@ def corpus_experiments(cache, download, source, conversation, base_words):
         variants[name] = generated
         out = root / 'experiments' / name
         out.mkdir(parents=True, exist_ok=True)
-        for name, text in generated.items():
-            (out / name).write_text(text, encoding='utf-8')
+        for filename, text in generated.items():
+            (out / filename).write_text(text, encoding='utf-8')
         metadata['variants'][name] = dict(policy, model_bytes=sum(len(t.encode()) for t in generated.values()))
     (root / 'experiments/sources.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2, sort_keys=True) + '\n', encoding='utf-8')
     return variants, metadata
@@ -318,7 +318,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--download", action="store_true")
     parser.add_argument("--check", action="store_true")
-    parser.add_argument('--corpus-experiment', action='store_true', help='Prepare isolated corpus variants; do not promote them to app assets')
+    parser.add_argument('--corpus-experiment', action='store_true', help='Also prepare comparison variants and held-out corpora; --recipe selects the app model')
     parser.add_argument('--recipe', choices=('baseline', 'w4a32'), default='w4a32', help='Corpus recipe bundled in the app; enforced against benchmark and input gates in CI')
     parser.add_argument("--cache", type=Path, default=ROOT / "build/vietnamese/sources")
     args = parser.parse_args()

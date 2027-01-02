@@ -33,12 +33,7 @@ jobs:
       - name: Verify reproducible data
         run: python3 tools/build_vietnamese.py --check
       - name: Compare the selected recipe with committed assets
-        run: |
-          if git show HEAD:app/src/main/assets/vi/sources.json | python3 -c 'import json,sys; sys.exit(json.load(sys.stdin).get("recipe") != "w4a32")'; then
-            git diff --exit-code -- app/src/main/assets/vi/
-          else
-            echo 'Bootstrapping measured w4a32 assets; the tested pack will be committed by the trusted data job.'
-          fi
+        run: git diff --exit-code -- app/src/main/assets/vi/
       - name: Build, test, lint and measure Vietnamese predictions
         run: ./gradlew --no-daemon assembleDebug assembleRelease test lintDebug vietnameseBenchmark
       - name: Enforce the selected corpus quality, latency and size gates
