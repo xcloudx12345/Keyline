@@ -118,7 +118,6 @@ internal class KeylineView(context: Context) : View(context) {
 
         fun onSettings()
         fun onVoice()
-        fun onScan() = Unit
 
         fun onHide()
 
@@ -940,7 +939,7 @@ internal class KeylineView(context: Context) : View(context) {
 
     /** Editing actions use the existing hold menu, leaving the one-row surface unchanged. */
     private fun openTools(p: Pointer, key: Key) {
-        val labels = listOf(R.string.keyboard_clipboard, R.string.keyboard_undo, R.string.keyboard_redo, R.string.keyboard_settings, R.string.keyboard_voice, R.string.keyboard_scan)
+        val labels = listOf(R.string.keyboard_clipboard, R.string.keyboard_undo, R.string.keyboard_redo, R.string.keyboard_settings, R.string.keyboard_voice)
             .map(context::getString)
         popups.open(Popups.Kind.TOOL, p, labels, 0, key.rect, pen.dp(100)) {
             when (it) {
@@ -949,7 +948,6 @@ internal class KeylineView(context: Context) : View(context) {
                 2 -> listener?.onRedo()
                 3 -> listener?.onSettings()
                 4 -> listener?.onVoice()
-                5 -> listener?.onScan()
             }
         }
     }

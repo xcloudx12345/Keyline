@@ -193,19 +193,4 @@
     <string name="voice_grant_permission">Cấp quyền micro</string>
     <string name="voice_edit">Sửa bản nháp</string>
     <string name="voice_edit_done">Sửa xong</string>
-    <string name="keyboard_scan">Quét chữ từ ảnh</string>
-    <string name="ocr_note">Tesseract nhận chữ tiếng Việt ngay trên thiết bị. Chọn ảnh hoặc chụp ảnh, kiểm tra kết quả rồi sao chép để dán vào nơi bạn muốn. Không tự chèn văn bản.</string>
-    <string name="ocr_pick">Chọn ảnh</string>
-    <string name="ocr_camera">Chụp ảnh</string>
-    <string name="ocr_preview">Chữ nhận được — chỉnh trước khi sao chép</string>
-    <string name="ocr_copy">Sao chép văn bản</string>
-    <string name="ocr_copied">Đã sao chép. Trở lại ứng dụng rồi dán.</string>
-    <string name="ocr_ready">Chọn ảnh rõ nét có chữ tiếng Việt.</string>
-    <string name="ocr_reading">Đang nhận chữ trên thiết bị…</string>
-    <string name="ocr_review">Kiểm tra dấu tiếng Việt và xuống dòng trước khi sao chép.</string>
-    <string name="ocr_empty">Chưa tìm thấy chữ. Thử ảnh rõ nét, đúng chiều hơn.</string>
-    <string name="ocr_error">Không đọc được ảnh. Thử ảnh khác; bản nháp trước vẫn được giữ.</string>
-    <string name="ocr_timeout">Đã dừng vì nhận chữ quá lâu. Thử ảnh nhỏ và rõ hơn.</string>
-    <string name="ocr_picker_missing">Chưa có ứng dụng chọn ảnh khả dụng.</string>
-    <string name="ocr_camera_missing">Chưa có ứng dụng camera. Bạn có thể chọn ảnh có sẵn.</string>
 </resources>

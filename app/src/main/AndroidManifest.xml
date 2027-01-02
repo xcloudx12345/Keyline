@@ -17,10 +17,6 @@
         android:theme="@style/Theme.Keyline">
 
         <activity android:name=".ime.MicrophoneActivity" android:exported="false" android:excludeFromRecents="true" />
-        <activity android:name=".ime.OcrActivity" android:exported="false" android:excludeFromRecents="true" android:windowSoftInputMode="stateHidden|adjustResize" />
-        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.ocr-images" android:exported="false" android:grantUriPermissions="true">
-            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/ocr_capture_paths" />
-        </provider>
 
         <activity
             android:name=".ime.SetupActivity"

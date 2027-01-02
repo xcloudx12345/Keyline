@@ -203,19 +203,4 @@
     <string name="voice_grant_permission">Allow microphone</string>
     <string name="voice_edit">Edit draft</string>
     <string name="voice_edit_done">Done editing</string>
-    <string name="keyboard_scan">Scan text from image</string>
-    <string name="ocr_note">Vietnamese text recognition runs on this device with Tesseract. Choose an image or take a photo, check the result, then copy it to paste where you want. Nothing is inserted automatically.</string>
-    <string name="ocr_pick">Choose image</string>
-    <string name="ocr_camera">Take photo</string>
-    <string name="ocr_preview">Recognized text — edit before copying</string>
-    <string name="ocr_copy">Copy text</string>
-    <string name="ocr_copied">Copied. Return to your app and paste.</string>
-    <string name="ocr_ready">Choose a clear image with Vietnamese text.</string>
-    <string name="ocr_reading">Reading text on this device…</string>
-    <string name="ocr_review">Check accents and line breaks before copying.</string>
-    <string name="ocr_empty">No text found. Try a sharper, upright image.</string>
-    <string name="ocr_error">Cannot read this image. Try another image; your previous draft is kept.</string>
-    <string name="ocr_timeout">Recognition took too long and was stopped. Try a smaller, clearer image.</string>
-    <string name="ocr_picker_missing">No image picker is available.</string>
-    <string name="ocr_camera_missing">No camera app is available. You can choose an existing image.</string>
 </resources>

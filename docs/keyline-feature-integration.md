@@ -1,7 +1,10 @@
 # Keyline: mở rộng tính năng, giữ bản sắc
 
-Goal: đưa các tính năng tương ứng của Gboard Pro vào Keyline bằng triển khai độc lập,
-ưu tiên chất lượng gõ tiếng Việt và tính tương thích z2term.
+Phạm vi hiện tại (thu gọn theo yêu cầu ngày 2027-01-02): hoàn thiện phần gõ,
+dự đoán/tự sửa tiếng Việt, clipboard văn bản, emoji và undo trong Keyline.
+Đào sâu Laban Key từ APK/source giải biên dịch sẵn có để hiểu cơ chế cốt lõi;
+triển khai độc lập, giữ tương thích z2term. Phạm vi này thay thế mục tiêu mở rộng
+đầy đủ Gboard Pro trước đó.
 Users and use: người dùng hiện tại trên Android; gõ một dòng, compact và full.
 
 ## Must have
@@ -10,10 +13,11 @@ Users and use: người dùng hiện tại trên Android; gõ một dòng, compa
 - Giữ đường gửi phím hiện tại của Keyline. Không chuyển cơ chế dispatch/hook Gboard.
 - Sửa z2term/context, đếm một–mười, tiếp/theo, dấu câu, tâm Space và ẩn nhanh trước.
 - Chỉ duyệt từ lạ qua Add/Review. Từ đã duyệt không bị tự sửa khi gõ đúng.
-- Mở rộng đầy đủ nhóm tính năng trong bảng; theo dõi từng mục, không dùng UI giả thay engine.
-- AI/voice có trải nghiệm tương ứng Gboard Pro theo câu trả lời người dùng: voice có dấu câu,
-  chỉnh lời và giữ chỉnh tay; proofreading, tone, dịch. Cho phép backend online hỗ trợ chính thức.
-  Kết nối backend/model cần kiểm tra khả dụng thực tế và cấu hình trên thiết bị.
+- Ưu tiên các nhóm cốt lõi; không mở rộng theo danh sách cờ Gboard Pro.
+- Giữ voice đã có; provider/microphone trên thiết bị vẫn cần xác minh.
+- Gác AI viết lại/proofread/tone, dịch, OCR/camera, clipboard ảnh, GIF/sticker,
+  layout một tay/floating/split, updater và mở rộng theme/toolbox. Không thêm
+  dependency/model/UI cho các nhóm này trong đợt hiện tại.
 
 ## Constraints
 
@@ -32,38 +36,32 @@ kiểm tra chữ ký vào sản phẩm. Ngôn ngữ phản hồi và trải nghi
 | Từ điển cá nhân | Có Add/Review và persistence | Duyệt rõ ràng, bảo vệ từ, không học lệnh/rác; undo đúng |
 | Clipboard text | Đã triển khai thời hạn, 30/100 mục và xóa giữ ghim/tất cả; chờ full CI | 1h/24h/7d/30d/Never; tùy chọn100 mục; nhãn đúng thời hạn |
 | Đồng bộ clipboard | Đã thêm foreground refresh có chống unhide/làm mới tuổi; chờ full CI | Không mất copy do OEM; không lưu sensitive/incognito |
-| Clipboard ảnh/screenshot | Mới | Gửi content URI đúng quyền, capture mới, chống trùng, có opt-in |
-| OCR/camera | Đang tích hợp Tesseract + vie, chọn ảnh/camera và preview sửa/copy; chờ Actions/emulator | Scan từ ảnh/camera ra văn bản tiếng Việt; kết quả xem trước |
 | Emoji | Đã thêm Frequent, lưu số lượt và đổi thứ tự; giữ recent/skin tone/search; sizing còn mở | Thứ tự đúng sau đổi chế độ; không lấn ứng viên giữa; fallback offline |
-| GIF/sticker/quick insert | Cần provider và UI | Tìm/chèn đúng kiểu nội dung được editor hỗ trợ; fallback rõ ràng |
 | Voice | Đã nối Android SpeechRecognizer, quyền micro và panel preview; đang kiểm tra Actions/thiết bị | Partial/final không nhân đôi; dấu câu; sửa lời; hủy/dừng/ẩn/rotate đúng |
-| AI writing | Mới, backend chính thức | Proofread, Professional/Casual/Concise/Emotive; preview trước thay |
-| Dịch | Mới | Dịch văn bản chọn/đang soạn; chọn đích; giữ vùng thay hợp lệ |
 | Undo/redo | Đã qua 9 test trong CI 53264202609; chờ full gate | Lịch sử hữu hạn, thu hồi học, không thay editor/cursor khác |
-| Toolbar/toolbox | Có menu giữ phím cho clipboard/undo/redo/settings, các nhóm khác còn mở | Truy cập nhóm tính năng; có thể sắp xếp; trạng thái engine rõ |
+| Toolbar/toolbox | Giữ menu hiện có cho clipboard/undo/redo/settings/voice | Không thêm nhóm công cụ nâng cao |
 | Ẩn/thu gọn | Đang thêm | Full có nút; strip/compact vuốt xuống trên gợi ý, không đụng vuốt số |
-| Theme/AMOLED/Monet | Đã có nền tảng; mở rộng palette/shape | Giữ phong cách Keyline, tương phản tốt, preview trực tiếp |
+| Theme/AMOLED/Monet | Giữ nền tảng hiện có; gác mở rộng palette/shape | Giữ phong cách Keyline, tương phản tốt, preview trực tiếp |
 | Rung/popup/animation | Đã có nền tảng | Đúng thiết lập, hỗ trợ tắt animation; không ép rung |
 | Đổi case/chọn/đổi ngôn ngữ | Có cơ bản; cần hoàn thiện | Unicode đúng; không lặp locale+layout; giữ Telex/VNI khác nhau |
-| Một tay/floating/split/resize | Mới | Layout/hit target đồng bộ; không phá strip hoặc insets |
-| Accessibility | Cần virtual nodes cho Canvas | Đọc đúng key/candidate/action, focus ổn định qua đổi panel |
+| Accessibility | Ghi nhận thiếu virtual nodes; gác hạng mục lớn riêng | Đọc đúng key/candidate/action, focus ổn định qua đổi panel |
 | Settings | Có nhóm màn hình; bổ sung các nhóm mới | Preview giữ trạng thái; async cũ không đè phiên mới; back đúng |
-| Cập nhật ứng dụng | Mới | Kiểm tra release, thông báo tùy chọn, tải/cài qua Android; xác minh file |
 | Backup/restore | Đã có; mở rộng lựa chọn mới | Giữ schema cũ; reset/restore các lựa chọn mới đúng |
 
 ## Done when
 
-Từng mục có bằng chứng thực thi phù hợp, full Actions xanh tại HEAD cuối, APK được kiểm tra,
-benchmark không bị mô tả vượt dữ liệu. Tính năng cần service/model chỉ được ghi hoàn thành
-sau khi provider thực sự hoạt động; không tuyên bố chuyển được engine Gboard từ feature flags.
+Các mục cốt lõi đang làm có bằng chứng thực thi phù hợp, full Actions xanh tại HEAD cuối,
+APK được kiểm tra, benchmark không bị mô tả vượt dữ liệu. Các mục đã gác không là
+điều kiện nghiệm thu đợt này. Phân tích Laban phân biệt rõ mã Java quan sát được,
+ranh giới native và phần chưa biết; không chép mã/từ điển riêng vào Keyline.
 
 ## Pieces (build order)
 
 1. Regression đang đỏ + Space/hide + bảo vệ từ; CI, APK.
 2. Clipboard/emoji/undo và nền settings/toolbox; CI, APK.
 3. Corpus nguồn cố định và benchmark hai miền; đối chiếu baseline; CI.
-4. Voice/OCR/AI/dịch theo khả năng backend; kiểm tra tích hợp và vòng đời.
-5. Layout nâng cao/accessibility/update; CI và kiểm tra thiết bị.
+4. Phân tích sâu đường gợi ý/tự sửa/ngữ cảnh Laban từ source sẵn có.
+5. Áp dụng phần hữu ích độc lập trong Keyline; CI, APK; giữ UI một dòng/compact.
 
 ## Mockup
 
@@ -102,8 +100,7 @@ Những nút AI/voice trong preview chỉ minh họa vị trí, chưa phải tí
 
 ## Open questions
 
-- Không còn câu hỏi thiết kế chặn nhóm1/2. Cấu hình tài khoản/model cho AI sẽ nhập trên máy,
-  không yêu cầu người dùng dán khóa bí mật vào hội thoại.
+- Không có cấu hình backend/model mới trong phạm vi thu gọn.
 
 ## Voice integration checkpoint — 2027-01-02
 
@@ -169,34 +166,17 @@ Những nút AI/voice trong preview chỉ minh họa vị trí, chưa phải tí
   mỗi lần lấy vài gợi ý; giữ posterior, thứ tự khi bằng điểm, học và từ đã chặn.
   Chỉ nhận hiệu quả sau phép đo và full gate ở Actions của commit mới.
 
-## OCR checkpoint — 2027-01-02
+## Phạm vi thu gọn — 2027-01-02
 
-- CI 53299927359 tại 822ed4b: 380 tests, 0 lỗi/skip; build debug/release, lint,
-  strict data comparison, quality/latency/size gate và chữ ký APK đều qua.
-  Matrix w4a32 news/chat p95 0,125312/0,121466ms; đó là số đo trên runner sau warmup.
-  Lượt đo model ban đầu là 1,170831ms; không suy ra tốc độ trên điện thoại.
-  APK SHA256 4ffb5c7b9019da8121491b1730e9eacdf5d5e43a506c80237f4c488ddafbdaff.
-- CI 53300956059 tại c2728ec: 382 tests, chỉ hai test entry OCR mới đỏ vì chưa
-  có hành động onScan; các regression nhập liệu cũ tiếp tục qua.
-- Đang thêm nhận chữ tiếng Việt offline bằng Tesseract4Android 4.9.0 standard và
-  tessdata_fast vie tại commit 88169441a5a6de8aa40939d709b3db1ab4270774.
-  Model 531.275byte, SHA256 79df64caf7bcfb2a27df5042ecb6121e196eada34da774956995747636d5bfa1.
-  License/provenance và notices được đóng gói dưới assets/ocr; không dùng tài nguyên Gboard.
-- Luồng giữ bánh răng/Shift compact → Quét chữ từ ảnh → chọn ảnh hoặc camera →
-  xem/sửa bản nháp → Sao chép. Người dùng trở lại app và dán qua cơ chế Keyline
-  hiện có; OCR không tự thay/chèn vào editor đã mất focus. Không mở OCR từ mật khẩu/ẩn danh.
-- Chỉ đọc URI ảnh được chọn; camera dùng FileProvider giới hạn thư mục cache và
-  grant tạm. Ảnh tối đa 25MiB/100MP được sample xuống tối đa 4MP/2560px, áp dụng EXIF,
-  xóa bản tạm và hủy native worker khi đóng. Bản nháp giới hạn 16.384 UTF-16 units,
-  kết quả cũ không ghi đè ảnh mới hoặc chỉnh tay; có timeout 60 giây.
-- Thêm job emulator Android API35 x86_64 dùng chính APK và model đóng gói để đọc
-  fixture chữ tiếng Việt qua content URI. Đây mới là kế hoạch kiểm chứng; chưa
-  xác nhận engine hoặc luồng camera trên thiết bị thật trước kết quả Actions.
-- Clipboard ảnh/screenshot vẫn riêng và chưa hoàn tất; không tính ảnh OCR được chọn
-  thủ công thành tự đồng bộ ảnh clipboard. AI/dịch, layout/accessibility/updater vẫn mở.
-- CI 53302163591 tại a2d1f1c: 390 tests, 0 lỗi/skip; native dependency và app/test
-  APK biên dịch được. Lint chặn tại bốn lời gọi builder autofill đã có từ trước.
-  Đối chiếu AndroidX InlineSuggestionUi.java/ViewStyle.java xác nhận ví dụ chính thức
-  dùng các builder công khai kế thừa BaseBuilder gắn RestrictTo. Chỉ đánh dấu ngoại lệ
-  RestrictedApi tại hàm style autofill này, có lý do tại mã; không tắt lint toàn dự án.
-  Job emulator chưa chạy ở lượt đỏ này.
+- Đã gỡ đợt OCR thử nghiệm: activity, engine, menu, camera provider, mô hình vie,
+  thư viện Tesseract, instrumentation test và job emulator chỉ phục vụ OCR.
+- CI 53302163591 của đợt OCR có 390 test qua nhưng lint đỏ; không dùng nó làm
+  bằng chứng bản cài đạt kiểm tra. Đợt này được rút khỏi phạm vi theo yêu cầu.
+- Giữ sửa panel voice và heap top-k từ baseline 822ed4b; CI 53299927359 của baseline
+  ghi nhận 380 tests, 0 lỗi/skip và build/lint/data/quality/latency/size/signature qua.
+  Matrix w4a32 news/chat p95 0,125312/0,121466ms là số đo runner sau warmup,
+  không là độ trễ điện thoại. APK baseline SHA256
+  4ffb5c7b9019da8121491b1730e9eacdf5d5e43a506c80237f4c488ddafbdaff.
+- Bằng chứng CI cũ ở trên là lịch sử; commit thu gọn cần full Actions riêng.
+- Source giải biên dịch và thư viện native Laban đã có trong
+  /tmp/keyline-reference-apks/; dùng lại kết quả trong laban-analysis.md.
