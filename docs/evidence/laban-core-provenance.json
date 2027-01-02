@@ -1,0 +1,86 @@
+{
+  "recorded_on": "2027-01-02",
+  "scope": "Static Laban correction analysis; metadata only. Raw third-party code and app artifacts stay outside this repository.",
+  "artifact": {
+    "archive": {
+      "name": "laban.apkm",
+      "sha256": "8cd41095e89fe86235ea46079bfa613449a28653469205e85c57f8cd1a2b8389"
+    },
+    "native_members": [
+      {
+        "apk": "split_config.arm64_v8a.apk",
+        "path": "lib/arm64-v8a/libjni_labanime_v5_0_3.so",
+        "sha256": "f10157fe85745fc3c260cb5ef36f9d86d0d528ce4a1b7facd111e64b963a7ef9",
+        "bytes": 1526368
+      },
+      {
+        "apk": "split_config.x86_64.apk",
+        "path": "lib/x86_64/libjni_labanime_v5_0_3.so",
+        "sha256": "547a10a54b672661bf8ddef4793abc3b7ed5425e05b659af4f8ba28310a39ed0",
+        "bytes": 1690632
+      },
+      {
+        "apk": "split_config.x86.apk",
+        "path": "lib/x86/libjni_labanime_v5_0_3.so",
+        "sha256": "db46d37ca33b218a5f1a84738690d799d0442ab930ae59ffe22bbc2eec0990f6",
+        "bytes": 1656524
+      },
+      {
+        "apk": "split_config.armeabi_v7a.apk",
+        "path": "lib/armeabi-v7a/libjni_labanime_v5_0_3.so",
+        "sha256": "16293f88ea7dadf4e38a33e74b0db32ab5ae941986ec5c95020bc91cb9805482",
+        "bytes": 902852
+      }
+    ],
+    "jni-methods.json": "cabe91f815a55c69cbbfa1d7f75ce2dab42057508a69803803228c4fb3bfd7fc",
+    "core-correction-evidence-20270102.json": "73ad891ce28f7e48acc501ab0beeb921c6ce8dab9fef3e4747b8e55b23e3f9ca",
+    "core-java-provenance-20270102.json": "44febc73d3e5c5a1a6ad575843d02ff1ec939ed3828b86a95366e165517b24a8"
+  },
+  "decompiled_java": {
+    "LatinIME.java": {
+      "sha256": "d61784d829d7a47ae73daf0bb9e3498cf7f74a806bd88f95ce453cd254d9c38a",
+      "bytes": 414759
+    },
+    "SettingsValues.java": {
+      "sha256": "5b0f7ae1062f30c30b5ad2412cbbf1ff52977c890b6ef2422cd72a3ae75ad2c6",
+      "bytes": 49964
+    },
+    "CorrectionThread.java": {
+      "sha256": "918fdfc3433482c9295e98701a0e82cbccd7d55d612f06927b5efcc1e391ae1e",
+      "bytes": 35674
+    },
+    "BinaryDictionary.java": {
+      "sha256": "1748eff352f4ce33f071cbb4973ffff62103101bd1fb4012f33bd2919b97ad43",
+      "bytes": 36623
+    },
+    "InputAttributes.java": {
+      "sha256": "ffa64efbbd5b7e12e62210f61c4c060945adbd40723cb29f57d5bca0f8a2a729",
+      "bytes": 4012
+    }
+  },
+  "evidence": [
+    {
+      "operation": "inspect_native_exports",
+      "evidence_id": "ev_229df517d2069665c9e9dbcf40f6e1a003e24e22094e5a76bef20619bf0ba047",
+      "exports": 1953,
+      "limitations": "Dynamic exports only; does not establish complete engine symbols or runtime use."
+    },
+    {
+      "operation": "capture_process_scenario",
+      "evidence_id": "ev_eca04a91073dcbbe245fd5d2691b57f4a2e057a220544b3c0043a14d3d3368b5",
+      "command": "aarch64-linux-gnu-objdump -d --start-address=0x4f074 --stop-address=0x4f238 libjni_labanime_arm64.so",
+      "raw_stdout_bytes": 4688,
+      "exit_code": 0
+    },
+    {
+      "operation": "capture_process_scenario",
+      "evidence_id": "ev_de42e4de7b3146eb2d67919babf408615a4405f76fef61006551b94b7bbd5d2d",
+      "command": "aarch64-linux-gnu-objdump -d --start-address=0x79fac --stop-address=0x7a18c libjni_labanime_arm64.so",
+      "raw_stdout_bytes": 5284,
+      "exit_code": 0,
+      "limitations": "Some cumulative terminal render frames omitted; raw stdout retained completely."
+    }
+  ],
+  "local_recovery_directory": "/tmp/keyline-reference-apks/laban-native",
+  "portable_recovery": "Raw evidence bundle and decompiled files are not embedded; obtain the matching user-provided APKM and verify its digest for further analysis."
+}

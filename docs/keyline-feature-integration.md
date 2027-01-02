@@ -7,6 +7,9 @@ triển khai độc lập, giữ tương thích z2term. Phạm vi này thay th�
 đầy đủ Gboard Pro trước đó.
 Users and use: người dùng hiện tại trên Android; gõ một dòng, compact và full.
 
+Mốc đã kiểm chứng và việc còn dang dở: [keyline-pending.md](keyline-pending.md).
+Các ghi chú CI cũ bên dưới là lịch sử, không thay thế trạng thái tại mốc bàn giao.
+
 ## Must have
 
 - Giữ one-row/compact, magnifier, glide tiếng Việt, Telex/VNI/Predict; gợi ý tốt nhất ở giữa.
