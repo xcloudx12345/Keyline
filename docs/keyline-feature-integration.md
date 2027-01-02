@@ -93,6 +93,12 @@ Những nút AI/voice trong preview chỉ minh họa vị trí, chưa phải tí
 - CI 53264202609 tại 32b05efb: 352 tests, 9 test lịch sử chỉnh sửa đều qua;
   chỉ 2 test menu mới đỏ đúng vì menu chưa có. Đã thêm các mục clipboard,
   undo, redo và settings vào giữ bánh răng / giữ Shift của compact; chờ full gate.
+- CI 53265436466 tại 1f17443f: hai test chuẩn bị corpus đỏ do thiếu hàm
+  `prepare_corpora`; đang triển khai lọc, dedupe và held-out trước train.
+  Tatoeba v2023-04-12 tải được 24.445 câu; ALT v20191206 là 18.088 câu.
+  Nguồn mới ghim SHA-256; bản thử nghiệm trọng số 2/4/8 nằm ngoài app assets.
+  Workflow đo cùng tập news/chat cho baseline đã loại overlap và ba variant.
+  Chưa chọn/trộn variant vào bản cài; chỉ chọn khi đủ quality/latency/size gate.
 
 ## Open questions
 

@@ -29,7 +29,7 @@ jobs:
       - name: Test the Vietnamese data builder
         run: python3 -m unittest discover -s tools -p 'test_build_vietnamese.py' -v
       - name: Prepare pinned Vietnamese language data
-        run: python3 tools/build_vietnamese.py --download
+        run: python3 tools/build_vietnamese.py --download --corpus-experiment
       - name: Verify reproducible data
         run: python3 tools/build_vietnamese.py --check
       - name: Build, test, lint and measure Vietnamese predictions
@@ -41,6 +41,12 @@ jobs:
             echo '### Vietnamese prediction measurement' >> "$GITHUB_STEP_SUMMARY"
             echo '```json' >> "$GITHUB_STEP_SUMMARY"
             cat build/reports/vietnamese/benchmark.json >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if test -f build/reports/vietnamese/corpus-matrix.json; then
+            echo '### Corpus comparison (same runner, news/chat)' >> "$GITHUB_STEP_SUMMARY"
+            echo '```json' >> "$GITHUB_STEP_SUMMARY"
+            cat build/reports/vietnamese/corpus-matrix.json >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Keep installable debug APK
@@ -64,6 +70,7 @@ jobs:
           path: |
             app/build/reports
             build/reports/vietnamese
+            build/vietnamese/experiments/sources.json
 
   # Only this trusted push job receives a write token; PR builds have read access.
   # The generated files have already passed the build and tests above.
