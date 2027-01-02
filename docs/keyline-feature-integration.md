@@ -33,7 +33,7 @@ kiểm tra chữ ký vào sản phẩm. Ngôn ngữ phản hồi và trải nghi
 | Clipboard text | Đã triển khai thời hạn, 30/100 mục và xóa giữ ghim/tất cả; chờ full CI | 1h/24h/7d/30d/Never; tùy chọn100 mục; nhãn đúng thời hạn |
 | Đồng bộ clipboard | Đã thêm foreground refresh có chống unhide/làm mới tuổi; chờ full CI | Không mất copy do OEM; không lưu sensitive/incognito |
 | Clipboard ảnh/screenshot | Mới | Gửi content URI đúng quyền, capture mới, chống trùng, có opt-in |
-| OCR/camera | Mới, cần engine OCR | Scan từ ảnh/camera ra văn bản tiếng Việt; kết quả xem trước |
+| OCR/camera | Đang tích hợp Tesseract + vie, chọn ảnh/camera và preview sửa/copy; chờ Actions/emulator | Scan từ ảnh/camera ra văn bản tiếng Việt; kết quả xem trước |
 | Emoji | Đã thêm Frequent, lưu số lượt và đổi thứ tự; giữ recent/skin tone/search; sizing còn mở | Thứ tự đúng sau đổi chế độ; không lấn ứng viên giữa; fallback offline |
 | GIF/sticker/quick insert | Cần provider và UI | Tìm/chèn đúng kiểu nội dung được editor hỗ trợ; fallback rõ ràng |
 | Voice | Đã nối Android SpeechRecognizer, quyền micro và panel preview; đang kiểm tra Actions/thiết bị | Partial/final không nhân đôi; dấu câu; sửa lời; hủy/dừng/ẩn/rotate đúng |
@@ -168,3 +168,29 @@ Những nút AI/voice trong preview chỉ minh họa vị trí, chưa phải tí
 - Đang kiểm tra heap top-k cho dự đoán tiếng Việt: không sắp xếp cả 20.000 từ
   mỗi lần lấy vài gợi ý; giữ posterior, thứ tự khi bằng điểm, học và từ đã chặn.
   Chỉ nhận hiệu quả sau phép đo và full gate ở Actions của commit mới.
+
+## OCR checkpoint — 2027-01-02
+
+- CI 53299927359 tại 822ed4b: 380 tests, 0 lỗi/skip; build debug/release, lint,
+  strict data comparison, quality/latency/size gate và chữ ký APK đều qua.
+  Matrix w4a32 news/chat p95 0,125312/0,121466ms; đó là số đo trên runner sau warmup.
+  Lượt đo model ban đầu là 1,170831ms; không suy ra tốc độ trên điện thoại.
+  APK SHA256 4ffb5c7b9019da8121491b1730e9eacdf5d5e43a506c80237f4c488ddafbdaff.
+- CI 53300956059 tại c2728ec: 382 tests, chỉ hai test entry OCR mới đỏ vì chưa
+  có hành động onScan; các regression nhập liệu cũ tiếp tục qua.
+- Đang thêm nhận chữ tiếng Việt offline bằng Tesseract4Android 4.9.0 standard và
+  tessdata_fast vie tại commit 88169441a5a6de8aa40939d709b3db1ab4270774.
+  Model 531.275byte, SHA256 79df64caf7bcfb2a27df5042ecb6121e196eada34da774956995747636d5bfa1.
+  License/provenance và notices được đóng gói dưới assets/ocr; không dùng tài nguyên Gboard.
+- Luồng giữ bánh răng/Shift compact → Quét chữ từ ảnh → chọn ảnh hoặc camera →
+  xem/sửa bản nháp → Sao chép. Người dùng trở lại app và dán qua cơ chế Keyline
+  hiện có; OCR không tự thay/chèn vào editor đã mất focus. Không mở OCR từ mật khẩu/ẩn danh.
+- Chỉ đọc URI ảnh được chọn; camera dùng FileProvider giới hạn thư mục cache và
+  grant tạm. Ảnh tối đa 25MiB/100MP được sample xuống tối đa 4MP/2560px, áp dụng EXIF,
+  xóa bản tạm và hủy native worker khi đóng. Bản nháp giới hạn 16.384 UTF-16 units,
+  kết quả cũ không ghi đè ảnh mới hoặc chỉnh tay; có timeout 60 giây.
+- Thêm job emulator Android API35 x86_64 dùng chính APK và model đóng gói để đọc
+  fixture chữ tiếng Việt qua content URI. Đây mới là kế hoạch kiểm chứng; chưa
+  xác nhận engine hoặc luồng camera trên thiết bị thật trước kết quả Actions.
+- Clipboard ảnh/screenshot vẫn riêng và chưa hoàn tất; không tính ảnh OCR được chọn
+  thủ công thành tự đồng bộ ảnh clipboard. AI/dịch, layout/accessibility/updater vẫn mở.

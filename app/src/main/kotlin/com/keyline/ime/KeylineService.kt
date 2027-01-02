@@ -78,6 +78,12 @@ class KeylineService :
         frame?.showTool(voicePanel)
     }
 
+    override fun onScan() {
+        if (field.incognito) return
+        closeVoice()
+        startActivity(Intent(this, OcrActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     /** The field being typed in. */
     private var field = Field(EditorInfo())
 

@@ -16,6 +16,7 @@ android {
         applicationId = "com.keyline"
         minSdk = 26
         targetSdk = 36
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // 1.2.3 is 10203: Android only updates to a higher number.
         versionCode = appVersion.split('.').map { it.toInt() }
             .let { it[0] * 10_000 + it[1] * 100 + (it.getOrNull(2) ?: 0) }
@@ -59,6 +60,10 @@ android {
 
 dependencies {
     implementation("androidx.autofill:autofill:1.3.0") // how password managers are told what entries should look like
+    implementation("androidx.core:core:1.17.0")
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1") // runs the keyboard in tests, without a phone
 }
