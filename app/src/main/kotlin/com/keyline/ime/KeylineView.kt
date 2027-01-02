@@ -335,8 +335,9 @@ internal class KeylineView(context: Context) : View(context) {
     }
 
     /** Shows the recent emoji as saved, after a backup has replaced them. */
-    fun reloadRecentEmoji() {
+    fun reloadRecentEmoji(refreshTab: Boolean = false) {
         if (emojiData.isInitialized()) emojiData.value.reloadRecent(context)
+        if (refreshTab && panel == Panel.EMOJI) emoji.reopen()
     }
 
     override fun onAttachedToWindow() {

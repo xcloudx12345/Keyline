@@ -7,6 +7,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowSystemClock
 
 @RunWith(RobolectricTestRunner::class)
 class FeatureIntegrationTest {
@@ -14,7 +15,7 @@ class FeatureIntegrationTest {
     @Before fun start() { kb = RunningKeyboard() }
 
     @Test fun clipboardRetentionFollowsTheSelectedWindowAndNeverStillKeepsPins() {
-        val now = System.currentTimeMillis()
+        val now = ShadowSystemClock.currentTimeMillis()
         val history = ClipHistory.get(kb.app)
         Prefs.prefs(kb.app).edit().putString("clipboard_retention", "week").apply()
         history.add("keep for a week", now)
@@ -29,7 +30,7 @@ class FeatureIntegrationTest {
     }
 
     @Test fun clipboardCapacityIsConfigurableAndDoesNotEvictPins() {
-        val now = System.currentTimeMillis()
+        val now = ShadowSystemClock.currentTimeMillis()
         val history = ClipHistory.get(kb.app)
         Prefs.prefs(kb.app).edit().putString("clipboard_capacity", "hundred").apply()
         history.add("pinned", now)
@@ -65,7 +66,7 @@ class FeatureIntegrationTest {
         val info = kb.service.currentInputEditorInfo
         kb.service.onStartInputView(info, false)
         assertTrue(kb.bar().toString(), "copied while callback was suppressed" in kb.bar())
-        assertEquals(1, ClipHistory.get(kb.app).items(System.currentTimeMillis()).count { it.text == "copied while callback was suppressed" })
+        assertEquals(1, ClipHistory.get(kb.app).items(ShadowSystemClock.currentTimeMillis()).count { it.text == "copied while callback was suppressed" })
     }
 
     @Test fun deliberatelyAddedWordsKeepTheirExactSpellingOnSpace() {

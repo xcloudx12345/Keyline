@@ -220,7 +220,8 @@ class KeylineService :
                 if (isInputViewShown) refresh()
             }
             Prefs.HIDE_COMMA -> view.hideComma = Prefs.hideComma(this)
-            Prefs.RECENT_EMOJI, Prefs.EMOJI_USAGE, Prefs.EMOJI_ORDER -> view.reloadRecentEmoji()
+            Prefs.RECENT_EMOJI, Prefs.EMOJI_USAGE -> view.reloadRecentEmoji()
+            Prefs.EMOJI_ORDER -> view.reloadRecentEmoji(refreshTab = true)
             Prefs.CLIPBOARD_RETENTION, Prefs.CLIPBOARD_CAPACITY -> {
                 clipHistory.items(System.currentTimeMillis())
                 clipHistory.save()

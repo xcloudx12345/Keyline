@@ -27,14 +27,14 @@ kiểm tra chữ ký vào sản phẩm. Ngôn ngữ phản hồi và trải nghi
 
 | Nhóm | Hiện trạng / phần cần làm | Điều kiện nghiệm thu |
 | --- | --- | --- |
-| Nhập liệu cơ bản | Đang sửa 6 regression; thêm UI tests | Glide terminal, context, punctuation, Space, hide đều qua test |
+| Nhập liệu cơ bản | Đã qua 9 regression trong CI 53235379508; full gate tiếp tục theo HEAD | Glide terminal, context, punctuation, Space, hide đều qua test |
 | Dự đoán/cụm/tự sửa | Có bigram/trigram; thiếu coverage và cụm composing | “tiếp theo”, “sáu bảy tám”, “quan tâm”; benchmark hội thoại/tin tức |
 | Từ điển cá nhân | Có Add/Review và persistence | Duyệt rõ ràng, bảo vệ từ, không học lệnh/rác; undo đúng |
-| Clipboard text | Có pin/history; bổ sung thời hạn/dung lượng/xóa nhóm | 1h/24h/7d/30d/Never; tùy chọn100 mục; nhãn đúng thời hạn |
-| Đồng bộ clipboard | Có listener; thêm foreground refresh | Không mất copy do OEM; không lưu sensitive/incognito |
+| Clipboard text | Đã triển khai thời hạn, 30/100 mục và xóa giữ ghim/tất cả; chờ full CI | 1h/24h/7d/30d/Never; tùy chọn100 mục; nhãn đúng thời hạn |
+| Đồng bộ clipboard | Đã thêm foreground refresh có chống unhide/làm mới tuổi; chờ full CI | Không mất copy do OEM; không lưu sensitive/incognito |
 | Clipboard ảnh/screenshot | Mới | Gửi content URI đúng quyền, capture mới, chống trùng, có opt-in |
 | OCR/camera | Mới, cần engine OCR | Scan từ ảnh/camera ra văn bản tiếng Việt; kết quả xem trước |
-| Emoji | Có recent/skin tone/search; thêm Frequent, sizing | Thứ tự đúng sau đổi chế độ; không lấn ứng viên giữa; fallback offline |
+| Emoji | Đã thêm Frequent, lưu số lượt và đổi thứ tự; giữ recent/skin tone/search; sizing còn mở | Thứ tự đúng sau đổi chế độ; không lấn ứng viên giữa; fallback offline |
 | GIF/sticker/quick insert | Cần provider và UI | Tìm/chèn đúng kiểu nội dung được editor hỗ trợ; fallback rõ ràng |
 | Voice | Mới, engine/permission | Partial/final không nhân đôi; dấu câu; sửa lời; hủy/dừng/ẩn/rotate đúng |
 | AI writing | Mới, backend chính thức | Proofread, Professional/Casual/Concise/Emotive; preview trước thay |
@@ -69,6 +69,20 @@ sau khi provider thực sự hoạt động; không tuyên bố chuyển đượ
 
 [keyline-features-preview.html](keyline-features-preview.html) là preview tĩnh cho bố cục.
 Những nút AI/voice trong preview chỉ minh họa vị trí, chưa phải tính năng chạy.
+
+## Evidence update — 2027-01-02
+
+- CI 53234409476: 336 tests,9 lỗi trước sửa.
+- CI 53235379508: 341 tests,9 lỗi ban đầu đã qua;4 regression mới clipboard/emoji
+  còn đỏ như dự kiến;1 kỳ vọng chiều rộng autofill cần chừa nút ẩn, đã cập nhật.
+- HEAD 278cf846 triển khai nhóm clipboard/emoji; chưa dùng kết quả CI cũ để nhận là xanh.
+- CI 53236089646: 341 tests, 3 lỗi clipboard đều nhận 0 mục. Báo cáo HTML
+  (SHA-256 ZIP `33a9be0853aa998e3c58d8a626c4ddf3e2be7fc3ddfd8a3a80d0d3609a532d76`)
+  đối chiếu `RunningKeyboard` cho thấy test trộn giờ thật với giờ Robolectric của service.
+  Đã đổi ba phép đo sang `ShadowSystemClock.currentTimeMillis()`; chờ Actions xác nhận.
+- Thời hạn clipboard ban đầu vẫn1 giờ để giữ lựa chọn riêng tư hiện có; có đủ tùy chọn24h/7d/30d/giữ tới khi xóa.
+- Voice/AI/OCR/dịch/GIF, layout nâng cao, undo/redo nhiều bước, accessibility và updater
+  **chưa hoàn thành**; không suy chúng đã chạy từ mockup hoặc từ cờ của repo tham khảo.
 
 ## Open questions
 
