@@ -53,7 +53,7 @@ class KeylineService :
     private val connection: InputConnection?
         get() {
             val target = currentInputConnection ?: return null
-            if (!field.isTerminal || field.incognito) return target
+            if (!this@KeylineService.field.isTerminal || this@KeylineService.field.incognito) return target
             return terminalConnection?.takeIf { it.target === target }
                 ?: TerminalConnection(target).also { terminalConnection = it }
         }
