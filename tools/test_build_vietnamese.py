@@ -1,9 +1,44 @@
 """Data pipeline invariants, independent of network and Android."""
 import unittest
+import build_vietnamese as pipeline
 from build_vietnamese import build, segments, nfc
 
 
 class VietnameseDataTest(unittest.TestCase):
+    def prepare(self, **kwargs):
+        fn = getattr(pipeline, 'prepare_corpora', None)
+        self.assertIsNotNone(fn, 'Corpus preparation must separate evaluation before training')
+        return fn(**kwargs)
+
+    def test_new_corpora_filter_noise_and_normalise_deduplicates(self):
+        data = self.prepare(train_text='', conversation='', dev_text='', alt='',
+                            tatoeba='Tôi đang học.\nTo\u0302i đang học.\n'
+                                    'xin chao ban nhe\n'
+                                    'tôi xem https://example.com ngay\n'
+                                    'tôi gửi a@example.com nhé\n'
+                                    'tôi 123 456 789\n' +
+                                    ' '.join(['tôi'] * 31) + '\n')
+        all_chat = data['training']['tatoeba'] + data['held_out_chat']
+        self.assertEqual(['tôi đang học.'], all_chat)
+
+    def test_chat_split_is_stable_and_training_excludes_both_evaluation_domains(self):
+        sentences = [f'tôi đang đọc chữ {word} nhé.' for word in
+                     ['một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín', 'mười',
+                      'đỏ', 'xanh', 'vàng', 'tím', 'trắng', 'đen', 'nâu', 'hồng', 'cam', 'bạc',
+                      'nhà', 'cửa', 'bàn', 'ghế', 'sách', 'vở', 'bút', 'thước', 'áo', 'quần']]
+        kwargs = dict(train_text='# text = Bản tin hôm nay.\n', conversation='Bản tin hôm nay.\n',
+                      dev_text='# text = Bản tin hôm nay.\n', tatoeba='\n'.join(sentences),
+                      alt='\n'.join(sentences + ['Bản tin hôm nay.']))
+        first = self.prepare(**kwargs)
+        second = self.prepare(**dict(kwargs, tatoeba='\n'.join(reversed(sentences))))
+        self.assertTrue(first['held_out_chat'], 'fixture must exercise held-out split')
+        self.assertEqual(first, second)
+        trained = {s.rstrip('.') for source in first['training'].values() for s in source}
+        self.assertFalse(trained.intersection(s.rstrip('.') for s in first['held_out_chat']))
+        self.assertNotIn('bản tin hôm nay', trained)
+        flattened = [s for source in first['training'].values() for s in source]
+        self.assertEqual(len(flattened), len(set(flattened)))
+
     def test_nfc_and_d_stroke(self):
         self.assertEqual([["tôi", "đang", "học"]], list(segments("to\u0302i đang học")))
 
