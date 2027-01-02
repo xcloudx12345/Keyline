@@ -117,6 +117,8 @@ internal class KeylineView(context: Context) : View(context) {
 
         fun onSettings()
 
+        fun onHide()
+
         fun onGlide(points: List<GlideDecoder.Point>, centers: Map<Char, GlideDecoder.Point>)
     }
 
@@ -578,7 +580,7 @@ internal class KeylineView(context: Context) : View(context) {
                 layout.addSymbols(w, symbolPage)
             }
             base == Base.FULL -> {
-                suggestions.area.set(0f, 0f, w.toFloat(), sizes.bar)
+                suggestions.area.set(0f, 0f, layout.addHide(w), sizes.bar)
                 suggestions.layout()
                 // The comma can be hidden (it's in the suggestion bar); a / or @ for addresses stays.
                 layout.addFull(w, fullRows(), altKey.takeUnless { hideComma && it == "," })
@@ -989,6 +991,10 @@ internal class KeylineView(context: Context) : View(context) {
         if (popups.follow(p)) return
         when (p.region) {
             Region.SUGGESTIONS -> {
+                if (abs(p.dy) > sizes.touchSlop && abs(p.dy) > abs(p.dx)) {
+                    cancelTimers(p)
+                    return
+                }
                 val max = suggestions.maxScroll
                 if ((max > 0 || p.scrolling) && suggestions.scroll.drag(p, max, sizes.touchSlop)) cancelTimers(p)
             }
@@ -1209,10 +1215,17 @@ internal class KeylineView(context: Context) : View(context) {
 
     private fun upOnSuggestions(p: Pointer, listener: Listener) {
         val speed = dragSpeed.end()
+        if (!p.scrolling && base == Base.STRIP && panel == Panel.NONE && !symbols &&
+            p.dy > sizes.swipe && p.dy > abs(p.dx) * 1.5f) {
+            click()
+            listener.onHide()
+            return
+        }
         if (p.scrolling) {
             suggestions.scroll.fling(speed, suggestions.maxScroll)
             return
         }
+        if (abs(p.dy) > sizes.touchSlop) return
         val slot = suggestions.at(p.downX)
         if (slot < 0) return
         click()
@@ -1329,6 +1342,7 @@ internal class KeylineView(context: Context) : View(context) {
             Action.LETTERS -> animateChange { setSymbols(false) }
             Action.EMOJI -> animateChange { setEmoji(true) }
             Action.SETTINGS -> listener?.onSettings()
+            Action.HIDE -> listener?.onHide()
             Action.SHIFT -> listener?.onShift()
             Action.SPACE -> space()
             Action.ENTER -> enter()

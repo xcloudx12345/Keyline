@@ -47,6 +47,17 @@ class KeylineService :
     /** The field being typed in. */
     private var field = Field(EditorInfo())
 
+    private var terminalConnection: TerminalConnection? = null
+
+    /** Cache only our own terminal edits; the underlying key dispatch stays unchanged. */
+    private val connection: InputConnection?
+        get() {
+            val target = currentInputConnection ?: return null
+            if (!field.isTerminal || field.incognito) return target
+            return terminalConnection?.takeIf { it.target === target }
+                ?: TerminalConnection(target).also { terminalConnection = it }
+        }
+
     /** Space may swap a full-keyboard word that isn't one for the likeliest word it was meant as. */
     private var autocorrect = false
 
@@ -84,6 +95,8 @@ class KeylineService :
         val learned: Boolean,
         /** It was an autocorrection of what was typed. */
         val corrected: Boolean,
+        /** The trailing space came from picking a suggestion or glide, not a command key. */
+        val automaticSpace: Boolean = false,
         /** What was before the cursor instead, for a shortcut that isn't a word. */
         val replaced: String? = null,
         /**
@@ -162,7 +175,7 @@ class KeylineService :
 
     /** The view again, in a new size; if it is showing, set up for the field as before. */
     private fun remakeView() {
-        if (!typing.isEmpty) currentInputConnection?.finishComposingText()
+        if (!typing.isEmpty) connection?.finishComposingText()
         resetWord()
         val old = view
         setInputView(onCreateInputView())
@@ -194,10 +207,10 @@ class KeylineService :
             Prefs.SWIPE_GUIDE -> view.swipeGuide = Prefs.swipeGuide(this)
             Prefs.NUMBER_ROW -> view.numberRow = wantsNumberRow()
             Prefs.AUTO_CAPITALIZE -> if (!shiftByUser) autoCapitalize()
-            Prefs.GLIDE -> view.glideEnabled = Prefs.glide(this) && field.suitsAutocorrect
+            Prefs.GLIDE -> view.glideEnabled = Prefs.glide(this) && field.allowsGlide
             Prefs.VIETNAMESE_INPUT -> {
                 view.numberRow = wantsNumberRow()
-                if (!typing.isEmpty) currentInputConnection?.finishComposingText()
+                if (!typing.isEmpty) connection?.finishComposingText()
                 resetWord()
                 forgetLastEdit()
                 refresh()
@@ -215,7 +228,7 @@ class KeylineService :
             }
             Prefs.HEIGHT -> remakeView()
             Prefs.LANGUAGE -> {
-                currentInputConnection?.finishComposingText()
+                connection?.finishComposingText()
                 resetWord()
                 forgetLastEdit()
                 view.language = Prefs.language(this)
@@ -237,7 +250,7 @@ class KeylineService :
         v.enterGesture = Prefs.enterGesture(this)
         v.swipeGuide = Prefs.swipeGuide(this)
         v.numberRow = wantsNumberRow()
-        v.glideEnabled = Prefs.glide(this) && field.suitsAutocorrect
+        v.glideEnabled = Prefs.glide(this) && field.allowsGlide
         v.hideComma = Prefs.hideComma(this)
         v.cleanLinks = Prefs.cleanLinks(this)
         v.language = Prefs.language(this)
@@ -292,6 +305,7 @@ class KeylineService :
 
     override fun onStartInput(info: EditorInfo?, restarting: Boolean) {
         super.onStartInput(info, restarting)
+        terminalConnection = null
         // Entries may come before the keyboard shows, but never before this.
         if (restarting) return
         typedHere = false
@@ -300,6 +314,7 @@ class KeylineService :
 
     override fun onFinishInput() {
         super.onFinishInput()
+        terminalConnection = null
         logins.clear()
     }
 
@@ -327,12 +342,13 @@ class KeylineService :
     }
 
     private fun isFieldEmpty(): Boolean {
-        val ic = currentInputConnection ?: return false
+        val ic = connection ?: return false
         return ic.getTextBeforeCursor(1, 0)?.isEmpty() == true && ic.getTextAfterCursor(1, 0)?.isEmpty() == true
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        terminalConnection = null
         resetWord()
         forgetLastEdit()
         deleted = null
@@ -345,7 +361,7 @@ class KeylineService :
             it.setFieldKeys(field.altKey, field.numberKey)
             it.enterLabel = field.enterLabel
             it.incognito = field.incognito
-            it.glideEnabled = Prefs.glide(this) && field.suitsAutocorrect
+            it.glideEnabled = Prefs.glide(this) && field.allowsGlide
         }
         shift = Shift.OFF
         autoCapitalize()
@@ -354,9 +370,11 @@ class KeylineService :
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
-        if (!typing.isEmpty) currentInputConnection?.finishComposingText()
+        if (!typing.isEmpty) connection?.finishComposingText()
         resetWord()
         deleted = null
+        terminalConnection = null
+        forgetLastEdit()
         engine.save()
         scheduleClipCleanup() // a pin taken off in the clipboard panel starts its hour's end
     }
@@ -380,6 +398,12 @@ class KeylineService :
         candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (field.isTerminal && (oldSelStart != newSelStart || oldSelEnd != newSelEnd) &&
+            SystemClock.uptimeMillis() - lastOwnEdit > OWN_EDIT_MS) {
+            terminalConnection?.clear()
+            forgetLastEdit()
+            if (typing.isEmpty) refresh()
+        }
         selStart = newSelStart
         selEnd = newSelEnd
         // The cursor left the word being typed (the user tapped elsewhere): keep the text as it is.
@@ -388,7 +412,7 @@ class KeylineService :
         if (!typing.isEmpty && candidatesEnd >= 0 &&
             (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)
         ) {
-            currentInputConnection?.finishComposingText()
+            connection?.finishComposingText()
             resetWord()
             forgetLastEdit()
             refresh()
@@ -414,7 +438,7 @@ class KeylineService :
      * written and is what space keeps.
      */
     private fun resumeWordAtCursor(cursor: Int) {
-        val ic = currentInputConnection ?: return
+        val ic = connection ?: return
         if (engine.decoder == null || !field.learning) return
         val before = ic.getTextBeforeCursor(64, 0)?.toString() ?: return
         val after = ic.getTextAfterCursor(1, 0)
@@ -450,11 +474,16 @@ class KeylineService :
      * being typed is kept as typed first.
      */
     override fun onCursor(dir: Int) {
-        val ic = currentInputConnection ?: return
+        val ic = connection ?: return
         noteOwnEdit() // not picking up words the cursor passes on its way
         if (!typing.isEmpty) {
             ic.finishComposingText()
             resetWord()
+            forgetLastEdit()
+            refresh()
+        }
+        if (field.isTerminal) {
+            terminalConnection?.clear()
             forgetLastEdit()
             refresh()
         }
@@ -463,7 +492,7 @@ class KeylineService :
 
     /** The cursor where the finger let go: the word there, picked up to fix. */
     override fun onCursorDone() {
-        val ic = currentInputConnection ?: return
+        val ic = connection ?: return
         if (!typing.isEmpty) return
         val text = ic.getExtractedText(ExtractedTextRequest(), 0)
         if (text != null && text.selectionStart == text.selectionEnd && text.selectionStart >= 0) {
@@ -569,7 +598,7 @@ class KeylineService :
 
     /** Pastes [text]: a word being typed is kept as it stands first. */
     override fun onPaste(text: String) {
-        val ic = currentInputConnection ?: return
+        val ic = connection ?: return
         noteOwnEdit()
         if (!typing.isEmpty) {
             ic.finishComposingText()
@@ -612,7 +641,7 @@ class KeylineService :
             typing = TypedWord(previousWord(), shift).apply {
                 shiftBefore = ShiftState(this@KeylineService.shift, shiftByUser)
                 capitalizedByUser = shift == Shift.ONCE && shiftByUser && !(Prefs.autoCapitalize(this@KeylineService) && capsModeHere())
-                asking = currentInputConnection?.getTextBeforeCursor(1, 0)?.toString() == "¿"
+                asking = connection?.getTextBeforeCursor(1, 0)?.toString() == "¿"
             }
             accentsOpen = lastCommit?.takeIf { it.fixable }
         } else {
@@ -683,14 +712,23 @@ class KeylineService :
     }
 
     override fun onSettings() {
-        if (!typing.isEmpty) currentInputConnection?.finishComposingText()
+        if (!typing.isEmpty) connection?.finishComposingText()
         resetWord()
         forgetLastEdit()
         startActivity(Intent(this, SetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
+    override fun onHide() {
+        // Preserve exactly what is showing; hiding must not select a candidate or add a space.
+        if (!typing.isEmpty) connection?.finishComposingText()
+        resetWord()
+        forgetLastEdit()
+        terminalConnection = null
+        requestHideSelf(0)
+    }
+
     override fun onGlide(points: List<GlideDecoder.Point>, centers: Map<Char, GlideDecoder.Point>) {
-        if (!Prefs.glide(this) || !field.suitsAutocorrect) return
+        if (!Prefs.glide(this) || !field.allowsGlide) return
         val model = engine.decoder?.languageModel ?: return
         if (glideModel !== model) {
             glideModel = model
@@ -721,7 +759,7 @@ class KeylineService :
     private fun pickGlide(word: String): Boolean {
         val (commit, choices) = glideChoices ?: return false
         if (lastCommit !== commit || choices.none { it.equals(word, ignoreCase = true) }) return false
-        val ic = currentInputConnection ?: return false
+        val ic = connection ?: return false
         if (ic.getTextBeforeCursor(commit.text.length, 0)?.toString() != commit.text) return false
         if (commit.learned) {
             engine.decoder?.languageModel?.let { unlearnWords(it, commit.word, commit.typing.prev) }
@@ -787,13 +825,13 @@ class KeylineService :
 
     /** Whether a letter, digit or apostrophe is just before the cursor. */
     private fun wordCharBeforeCursor(): Boolean {
-        val before = currentInputConnection?.getTextBeforeCursor(1, 0)
+        val before = connection?.getTextBeforeCursor(1, 0)
         return !before.isNullOrEmpty() && (before[0].isLetterOrDigit() || before[0] == '\'')
     }
 
     override fun onSpace() {
         noteOwnEdit()
-        val ic = currentInputConnection ?: return
+        val ic = connection ?: return
         if (!typing.isEmpty) {
             val best = bar.best
             if (best != null) commitWord(best, addSpace = true) else commitLiteral(" ")
@@ -804,7 +842,7 @@ class KeylineService :
         val before = ic.getTextBeforeCursor(2, 0)
         val afterWord = before?.length == 2 && before[1] == ' ' &&
             (before[0].isLetterOrDigit() || before[0] == '\'')
-        periodJustAdded = afterWord && now - lastSpaceTime < DOUBLE_SPACE_MS
+        periodJustAdded = field.suitsAutocorrect && afterWord && now - lastSpaceTime < DOUBLE_SPACE_MS
         if (periodJustAdded) {
             ic.deleteSurroundingText(1, 0)
             ic.commitText(". ", 1)
@@ -825,7 +863,7 @@ class KeylineService :
 
     override fun onText(text: String) {
         noteOwnEdit()
-        val ic = currentInputConnection ?: return
+        val ic = connection ?: return
         if (text.singleOrNull()?.let(::composeVietnamese) == true) return
         if (text == "'" && addApostrophe()) return
         // An accented letter, from holding a key: in the word like any other.
@@ -835,7 +873,8 @@ class KeylineService :
             return
         }
         // In addresses, a mark never brings a space ("www.example.com", "a@b.org").
-        val endsWord = !field.exact && text.length == 1 && text in SENTENCE_PUNCTUATION
+        val proseSpacing = field.suitsAutocorrect || field.isTerminal && lastCommit?.automaticSpace == true
+        val endsWord = proseSpacing && text.length == 1 && text in SENTENCE_PUNCTUATION
         // Mid-word, sentence punctuation ends the word ("word, "); other marks join it ("well-").
         // A letter not on the keys carries on the word as typed: it is kept, not
         // accepted and learned as a word of its own.
@@ -845,7 +884,9 @@ class KeylineService :
         val joins = letter || (!typing.isEmpty && shortcuts.mayBecome(beforeCursor() + text))
         if (!typing.isEmpty && best != null && !joins) commitWord(best, addSpace = endsWord)
         // "word ." becomes "word. ": punctuation goes before the space we added.
-        if (endsWord && lastCommit != null && ic.getTextBeforeCursor(1, 0)?.toString() == " ") {
+        val beforeMark = ic.getTextBeforeCursor(2, 0)?.toString().orEmpty()
+        val attachedSpace = beforeMark.length == 2 && beforeMark[1] == ' ' && !beforeMark[0].isWhitespace()
+        if (endsWord && attachedSpace) {
             ic.deleteSurroundingText(1, 0)
             ic.commitText("$text ", 1)
             fixAccents(lastCommit, "$text ", next = null, mark = text)
@@ -860,7 +901,7 @@ class KeylineService :
 
     override fun onEmoji(emoji: String) {
         noteOwnEdit()
-        if (currentInputConnection == null) return
+        if (connection == null) return
         // A word in progress is finished with a space first: "word 😀".
         finishWord()
         forgetLastEdit()
@@ -869,7 +910,7 @@ class KeylineService :
 
     override fun onEnter() {
         noteOwnEdit()
-        val ic = currentInputConnection ?: return
+        val ic = connection ?: return
         if (!typing.isEmpty) {
             val best = bar.best
             if (best != null) {
@@ -883,6 +924,7 @@ class KeylineService :
         }
         forgetLastEdit()
         val action = currentInputEditorInfo?.let { Field(it).enterAction }
+        terminalConnection?.clear()
         if (action == null) sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER) else ic.performEditorAction(action)
         autoCapitalize()
         refresh()
@@ -892,7 +934,7 @@ class KeylineService :
 
     override fun onBackspace() {
         noteOwnEdit()
-        val ic = currentInputConnection ?: return
+        val ic = connection ?: return
         if (!typing.isEmpty) {
             typing.vietnameseRaw?.let { raw ->
                 typing.vietnameseRaw = raw.dropLast(1)
@@ -933,6 +975,7 @@ class KeylineService :
         }
         periodJustAdded = false
         if (reopenLastCommit(ic)) return
+        terminalConnection?.clear()
         sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
         autoCapitalize()
         refresh()
@@ -970,7 +1013,7 @@ class KeylineService :
     override fun onDeleteWord() {
         val earlier = deleted
         noteOwnEdit()
-        val ic = currentInputConnection ?: return
+        val ic = connection ?: return
         forgetLastEdit()
         val before = ic.getTextBeforeCursor(Deleted.REACH, 0)?.toString()
         if (!typing.isEmpty) {
@@ -1000,13 +1043,13 @@ class KeylineService :
 
     /** Whether the cursor is still where words were just deleted. */
     private fun atDeleted(): Boolean {
-        val before = currentInputConnection?.getTextBeforeCursor(Deleted.REACH, 0) ?: return false
+        val before = connection?.getTextBeforeCursor(Deleted.REACH, 0) ?: return false
         return deleted?.isAt(before.toString()) == true
     }
 
     /** Puts back what was deleted; a word that was being typed is again. */
     private fun putBack(text: Deleted<Unfinished>) {
-        val ic = currentInputConnection ?: return
+        val ic = connection ?: return
         val word = text.word
         val finished = text.text.dropLast(word?.text?.length ?: 0)
         if (finished.isNotEmpty()) ic.commitText(finished, 1)
@@ -1052,7 +1095,7 @@ class KeylineService :
      * UPPER, and round again; it stays selected. False if nothing is selected.
      */
     private fun changeCaseOfSelection(): Boolean {
-        val ic = currentInputConnection ?: return false
+        val ic = connection ?: return false
         if (selStart < 0 || selEnd <= selStart) return false
         val selected = ic.getSelectedText(0)?.toString()
         if (selected.isNullOrEmpty() || selected.length != selEnd - selStart) return false
@@ -1091,7 +1134,7 @@ class KeylineService :
 
     /** Whether the app wants a capital at the cursor (a sentence start, say). */
     private fun capsModeHere(): Boolean {
-        val ic = currentInputConnection ?: return false
+        val ic = connection ?: return false
         val type = currentInputEditorInfo?.inputType ?: return false
         if (type == InputType.TYPE_NULL) return false
         // "¿" and "¡" open a sentence, but apps don't know them: a capital after them if before them.
@@ -1143,7 +1186,7 @@ class KeylineService :
     }
 
     private fun pickPunctuation(mark: String) {
-        val ic = currentInputConnection ?: return
+        val ic = connection ?: return
         if (periodJustAdded) {
             // Swap the period the double space typed for the mark picked.
             periodJustAdded = false
@@ -1183,7 +1226,7 @@ class KeylineService :
             // A reopened word stays exactly as written until the user changes it.
             // An autocorrected word shows as typed until space swaps it.
             if (typing.resumed == null || typing.manual.isNotEmpty()) {
-                currentInputConnection?.setComposingText(textShown(), 1)
+                connection?.setComposingText(textShown(), 1)
             }
             (shortcutTyped() ?: shortcutBeforeCursor())?.let { bar = bar.withNext(it) }
         }
@@ -1209,7 +1252,7 @@ class KeylineService :
     /** What to offer with no word being typed. */
     private fun between(): Suggestions {
         glideChoices?.let { (commit, choices) ->
-            if (lastCommit === commit && currentInputConnection?.getTextBeforeCursor(commit.text.length, 0)?.toString() == commit.text) {
+            if (lastCommit === commit && connection?.getTextBeforeCursor(commit.text.length, 0)?.toString() == commit.text) {
                 val next = nextWords()
                 val alternatives = choices.filterNot { it == commit.word }.map {
                     Suggestion(applyCase(it, commit.typing.shift), Kind.WORD)
@@ -1249,7 +1292,7 @@ class KeylineService :
     /** Whether a sentence starts at the cursor, and not after a mark that opens one. */
     private fun atSentenceStart(): Boolean {
         if (field.exact || field.isPassword || !capsModeHere()) return false
-        val before = currentInputConnection?.getTextBeforeCursor(1, 0)
+        val before = connection?.getTextBeforeCursor(1, 0)
         return before.isNullOrEmpty() || before[0] !in OPENING_MARKS
     }
 
@@ -1270,7 +1313,20 @@ class KeylineService :
             return Suggestions(listOf(Suggestion(letters.joinToString(""), Kind.WORD)), boxed = 0)
         }
         val asking = if (typing.asking) engine.language.questionWords else emptySet()
-        return readings(typing, decoder, autocorrect && shortcutTyped() == null, asking) { if (field.exact) emptyList() else emojiFor(it) }
+        val choices = readings(typing, decoder, autocorrect && shortcutTyped() == null, asking) { if (field.exact) emptyList() else emojiFor(it) }
+        val word = choices.best ?: return choices
+        if (!field.allowsPredictions || !decoder.languageModel.vietnamese ||
+            word.length < 2 || ' ' in word || !decoder.languageModel.knows(word)) return choices
+        // A visible continuation replaces this composing word only when picked.
+        // Space still accepts the original boxed word, and no unseen chain is invented.
+        val context = listOfNotNull(typing.prev, word).joinToString(" ")
+        val words = decoder.languageModel
+        val next = words.context(context).seen.entries.sortedByDescending { it.value }
+            .firstOrNull { !words.isBlocked(it.key) }?.let { words.word(it.key) } ?: return choices
+        val phrase = Suggestion("$word $next", Kind.WORD)
+        val items = choices.items.filterNot { it.text.equals(phrase.text, ignoreCase = true) }.toMutableList()
+        items.add((choices.boxed + 1).coerceAtMost(items.size), phrase)
+        return Suggestions(items, choices.boxed, choices.typed, choices.room)
     }
 
     /** The shortcut the word being typed spells, to offer. */
@@ -1289,7 +1345,7 @@ class KeylineService :
 
     /** What is right before the cursor, from the last space or so. */
     private fun beforeCursor(): String =
-        currentInputConnection?.getTextBeforeCursor(CONTEXT_LENGTH, 0)?.toString()?.takeLastWhile { !it.isWhitespace() }.orEmpty()
+        connection?.getTextBeforeCursor(CONTEXT_LENGTH, 0)?.toString()?.takeLastWhile { !it.isWhitespace() }.orEmpty()
 
     /** [capital]: typed with one, as at a sentence start, so its text starts with one too, if with a word. */
     private fun offer(item: Shortcuts.Item, typed: String?, capital: Boolean): Suggestion {
@@ -1300,7 +1356,7 @@ class KeylineService :
 
     /** Puts in a shortcut's text. Backspace straight after brings back what was typed. */
     private fun expand(offer: Suggestion) {
-        val ic = currentInputConnection ?: return
+        val ic = connection ?: return
         if (offer.typed != null) {
             ic.finishComposingText()
             if (!ic.getTextBeforeCursor(offer.typed.length, 0).contentEquals(offer.typed)) return refresh()
@@ -1330,9 +1386,9 @@ class KeylineService :
 
     /** The words likely to come next, when the cursor follows a word and a space; none otherwise. */
     private fun nextWords(): List<Suggestion> {
-        if (!field.suitsAutocorrect) return emptyList()
+        if (!field.allowsPredictions) return emptyList()
         val decoder = engine.decoder ?: return emptyList()
-        val before = currentInputConnection?.getTextBeforeCursor(CONTEXT_LENGTH, 0)?.toString()
+        val before = connection?.getTextBeforeCursor(CONTEXT_LENGTH, 0)?.toString()
         if (before == null || before.length < 2 || !before.endsWith(' ')) return emptyList()
         val prev = contextIn(before) ?: return emptyList()
         val words = decoder.languageModel
@@ -1349,7 +1405,7 @@ class KeylineService :
     }
 
     private fun commitWord(word: String, addSpace: Boolean, picked: Boolean = false) {
-        val ic = currentInputConnection ?: return
+        val ic = connection ?: return
         val text = applyCase(word, typing.shift) + if (addSpace) " " else ""
         ic.commitText(text, 1)
         // Now that this word is known, the one before may want other accents.
@@ -1357,12 +1413,13 @@ class KeylineService :
         accentsOpen = null
 
         val learned = field.learning && word != typing.resumed && learn(word)
-        if (!typing.rebuilt && typing.manual.isEmpty() && !field.incognito) {
+        if (!typing.rebuilt && typing.manual.isEmpty() && !field.incognito && !field.isTerminal) {
             tapHistory[word.lowercase()] = typing.taps.toList()
         }
-        val fixable = !picked && typing.vietnameseRaw == null && typing.resumed == null && ' ' !in word && typing.taps.none { it.accent != null }
+        val fixable = field.suitsAutocorrect && !picked && typing.vietnameseRaw == null && typing.resumed == null && ' ' !in word && typing.taps.none { it.accent != null }
         lastCommit = if (addSpace) {
-            Commit(text, word, typing, learned, corrected = bar.typed != null && word != bar.typed, fixable = fixable)
+            Commit(text, word, typing, learned, corrected = bar.typed != null && word != bar.typed,
+                automaticSpace = picked, fixable = fixable)
         } else {
             null
         }
@@ -1382,7 +1439,7 @@ class KeylineService :
      */
     private fun fixAccents(commit: Commit?, after: String, next: String?, mark: String? = null): String? {
         if (commit == null || !commit.fixable) return null
-        val ic = currentInputConnection ?: return null
+        val ic = connection ?: return null
         val words = engine.decoder?.languageModel ?: return null
         val asks = if (mark == "?") engine.language.questionWords else emptySet()
         val better = words.withAccentsFor(commit.word, commit.typing.prev, next, asks)
@@ -1404,7 +1461,7 @@ class KeylineService :
     /** [word], as typed with nothing after it: with the accents a word at the end of a sentence has. */
     private fun endingWith(word: String): String {
         val words = engine.decoder?.languageModel ?: return word
-        if (typing.resumed != null || ' ' in word || typing.taps.any { it.accent != null }) return word
+        if (!field.suitsAutocorrect || typing.resumed != null || ' ' in word || typing.taps.any { it.accent != null }) return word
         return words.withAccentsFor(word, typing.prev, next = null)
     }
 
@@ -1430,7 +1487,7 @@ class KeylineService :
 
     /** Types a predicted word and a space, as if it had been typed and accepted. */
     private fun commitPrediction(word: String) {
-        val ic = currentInputConnection ?: return
+        val ic = connection ?: return
         val prev = previousWord()
         val text = applyCase(word, shift) + " "
         ic.commitText(text, 1)
@@ -1441,7 +1498,7 @@ class KeylineService :
             engine.noteChange()
         }
         // Backspace straight after takes the whole word back out (no taps to reopen).
-        lastCommit = Commit(text, word, TypedWord(prev, shift), learned, corrected = false)
+        lastCommit = Commit(text, word, TypedWord(prev, shift), learned, corrected = false, automaticSpace = true)
         lastSpaceTime = System.currentTimeMillis()
         periodJustAdded = false
         refresh()
@@ -1449,7 +1506,7 @@ class KeylineService :
     }
 
     private fun commitLiteral(text: String) {
-        val ic = currentInputConnection ?: return
+        val ic = connection ?: return
         if (!typing.isEmpty) {
             ic.finishComposingText()
             resetWord()
@@ -1478,7 +1535,7 @@ class KeylineService :
 
     /** The word before the cursor, or null at the start of a sentence. */
     private fun previousWord(): String? =
-        currentInputConnection?.getTextBeforeCursor(CONTEXT_LENGTH, 0)?.let { contextIn(it.toString()) }
+        connection?.getTextBeforeCursor(CONTEXT_LENGTH, 0)?.let { contextIn(it.toString()) }
 
     private fun contextIn(text: String): String? =
         if (engine.language == Language.VIETNAMESE) previousWordsIn(text) else previousWordIn(text)

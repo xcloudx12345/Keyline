@@ -10,6 +10,7 @@ internal enum class Action {
     /** Opens or closes symbols. */
     MODE,
     SETTINGS,
+    HIDE,
 
     /** Swaps between the two pages of symbols. */
     PAGE,
