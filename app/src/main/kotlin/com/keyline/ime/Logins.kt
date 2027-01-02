@@ -1,6 +1,7 @@
 package com.keyline.ime
 
 import android.annotation.TargetApi
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.Icon
@@ -83,6 +84,10 @@ internal class Logins(private val context: Context, private val onChange: () -> 
         }
 
         @TargetApi(Build.VERSION_CODES.R)
+        // The public ViewStyle/TextViewStyle builders inherit methods from a
+        // library-restricted BaseBuilder. AndroidX's InlineSuggestionUi example
+        // explicitly uses these public builder calls for chip padding/background.
+        @SuppressLint("RestrictedApi")
         private fun style(c: Context, look: Look): InlineSuggestionUi.Style {
             fun dp(n: Int) = look.pen.dp(n).toInt()
             val colors = look.colors

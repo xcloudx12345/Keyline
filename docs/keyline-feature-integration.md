@@ -194,3 +194,9 @@ Những nút AI/voice trong preview chỉ minh họa vị trí, chưa phải tí
   xác nhận engine hoặc luồng camera trên thiết bị thật trước kết quả Actions.
 - Clipboard ảnh/screenshot vẫn riêng và chưa hoàn tất; không tính ảnh OCR được chọn
   thủ công thành tự đồng bộ ảnh clipboard. AI/dịch, layout/accessibility/updater vẫn mở.
+- CI 53302163591 tại a2d1f1c: 390 tests, 0 lỗi/skip; native dependency và app/test
+  APK biên dịch được. Lint chặn tại bốn lời gọi builder autofill đã có từ trước.
+  Đối chiếu AndroidX InlineSuggestionUi.java/ViewStyle.java xác nhận ví dụ chính thức
+  dùng các builder công khai kế thừa BaseBuilder gắn RestrictTo. Chỉ đánh dấu ngoại lệ
+  RestrictedApi tại hàm style autofill này, có lý do tại mã; không tắt lint toàn dự án.
+  Job emulator chưa chạy ở lượt đỏ này.
